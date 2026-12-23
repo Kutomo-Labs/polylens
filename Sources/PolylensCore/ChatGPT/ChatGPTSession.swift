@@ -1,5 +1,9 @@
 import Foundation
 import os.log
+import Synchronization
+#if os(iOS)
+import UIKit
+#endif
 
 /// The user's ChatGPT sign-in, shared by the app and the Safari extension.
 ///
@@ -158,7 +162,9 @@ public final class ChatGPTSession: Sendable {
     // MARK: - Sign in and out
 
     /// Runs the whole browser sign-in. `newAccount` registers another ChatGPT
-    /// account instead of reusing the saved registration.
+    /// account instead of reusing the saved registration. On iOS the browser has
+    /// to be a sheet inside the app, which would otherwise be suspended before
+    /// the callback arrives; it ends at `AppConstants.chatGPTSignInCompletionURL`.
     public func signIn(
         newAccount: Bool = false,
         openBrowser: @Sendable (URL) async -> Bool
@@ -171,9 +177,21 @@ public final class ChatGPTSession: Sendable {
             return fresh
         }
 
-        let listener = try LoopbackCallbackListener()
+        #if os(iOS)
+        let listener = LoopbackCallbackListener(completionURL: AppConstants.chatGPTSignInCompletionURL)
+        #else
+        let listener = LoopbackCallbackListener()
+        #endif
         defer { listener.cancel() }
         let port = try await listener.start()
+        #if os(iOS)
+        let foregrounding = Task {
+            let returns = NotificationCenter.default
+                .notifications(named: UIApplication.willEnterForegroundNotification).map { _ in }
+            for await _ in returns { try? await listener.restart() }
+        }
+        defer { foregrounding.cancel() }
+        #endif
         let attempt = ChatGPTAuthorizationAttempt(
             redirectURI: "http://127.0.0.1:\(port)\(ChatGPTOAuth.callbackPath)",
             savedClientID: newAccount ? nil : saved.clientID
@@ -316,8 +334,9 @@ public struct ChatGPTAccountStore: APIKeyStore {
 /// Advisory lock on a file, honored across processes and between callers in one
 /// process. The system releases it if the holder dies.
 ///
-/// Before using this on iOS: the system kills an app that is suspended while it
-/// holds a lock in a shared container, so refreshes need a background task there.
+/// iOS kills a process that is suspended while it holds a lock in a shared
+/// container, so there the work asks for extra background time, and the lock is
+/// given up if that runs out.
 struct FileLock: Sendable {
     let url: URL
     var timeout: TimeInterval = 20
@@ -327,7 +346,16 @@ struct FileLock: Sendable {
         guard descriptor >= 0 else {
             throw PolylensError.networkFailure("Polylens couldn't open its ChatGPT sign-in lock.")
         }
+        #if os(iOS)
+        let held = HeldLock(descriptor: descriptor)
+        ProcessInfo.processInfo.performExpiringActivity(withReason: "Renewing the ChatGPT sign-in") { expired in
+            // Returning would end the extra time, so this waits for the work.
+            if expired { held.expire() } else { held.waitUntilClosed() }
+        }
+        defer { held.close() }
+        #else
         defer { close(descriptor) }
+        #endif
 
         let deadline = ProcessInfo.processInfo.systemUptime + timeout
         while flock(descriptor, LOCK_EX | LOCK_NB) != 0 {
@@ -336,6 +364,51 @@ struct FileLock: Sendable {
             }
             try await Task.sleep(for: .milliseconds(50))
         }
+        #if os(iOS)
+        held.releaseIfExpired()
+        #endif
         return try await body()
     }
 }
+
+#if os(iOS)
+/// The lock's file, which either the finished work or the system's expiration
+/// handler may release first.
+private final class HeldLock: Sendable {
+    private struct State {
+        var descriptor: Int32?
+        var expired = false
+    }
+
+    private let state: Mutex<State>
+    private let closed = DispatchSemaphore(value: 0)
+
+    init(descriptor: Int32) {
+        state = Mutex(State(descriptor: descriptor))
+    }
+
+    func waitUntilClosed() { closed.wait() }
+
+    func expire() {
+        state.withLock {
+            $0.expired = true
+            if let descriptor = $0.descriptor { flock(descriptor, LOCK_UN) }
+        }
+    }
+
+    /// For when the time ran out while still waiting for the lock.
+    func releaseIfExpired() {
+        state.withLock {
+            if $0.expired, let descriptor = $0.descriptor { flock(descriptor, LOCK_UN) }
+        }
+    }
+
+    func close() {
+        state.withLock {
+            if let descriptor = $0.descriptor { Darwin.close(descriptor) }
+            $0.descriptor = nil
+        }
+        closed.signal()
+    }
+}
+#endif

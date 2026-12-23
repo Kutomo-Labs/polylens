@@ -505,7 +505,7 @@ public final class SettingsViewModel {
                 let revoked = try await chatGPTSession.signOut()
                 providerWasRemoved(.chatGPT)
                 chatGPTSignInState = revoked ? .idle : .failed(
-                    "Signed out on this Mac, but ChatGPT couldn't confirm it. You can also disconnect Polylens in ChatGPT's settings."
+                    "Signed out on this device, but ChatGPT couldn't confirm it. You can also disconnect Polylens in ChatGPT's settings."
                 )
             } catch {
                 chatGPTSignInState = .failed(error.localizedDescription)

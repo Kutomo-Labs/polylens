@@ -171,7 +171,7 @@ struct HomeView: View {
             StatusRow(
                 systemImage: "checkmark.circle.fill",
                 tint: .green,
-                title: "Model and key are set up",
+                title: "Your model is set up",
                 detail: "Make sure Polylens is also turned on in Safari. " + enableInstructions
             )
         case .keyRejected:
@@ -179,10 +179,12 @@ struct HomeView: View {
                 StatusRow(
                     systemImage: "exclamationmark.triangle.fill",
                     tint: .orange,
-                    title: "API key rejected",
-                    detail: "\(viewModel.activeProvider?.displayName ?? "Your provider") no longer accepts your key, so pages can't be translated. Replace the key or switch models."
+                    title: viewModel.activeProvider == .chatGPT ? "ChatGPT can't be used" : "API key rejected",
+                    detail: viewModel.activeProvider == .chatGPT
+                        ? "Check your ChatGPT sign-in in Settings, or switch models."
+                        : "\(viewModel.activeProvider?.displayName ?? "Your provider") no longer accepts your key, so pages can't be translated. Replace the key or switch models."
                 )
-                heroButton("Open Settings", systemImage: "key.fill") { selection = .settings }
+                heroButton("Open Settings", systemImage: "gearshape.fill") { selection = .settings }
             }
         case .noKey, .noModel, .extensionOff:
             VStack(alignment: .leading, spacing: 14) {
@@ -191,7 +193,7 @@ struct HomeView: View {
                     .foregroundStyle(PolylensPalette.iconInk)
 
                 VStack(alignment: .leading, spacing: 10) {
-                    ChecklistRow(done: viewModel.hasAnyProviderKey, text: "Add a provider API key")
+                    ChecklistRow(done: viewModel.hasAnyProviderKey, text: "Sign in with ChatGPT or add an API key")
                     ChecklistRow(done: viewModel.activeUsableModel != nil, text: "Add a translation model")
                     ChecklistRow(done: extensionStatus.state == .enabled, text: "Turn on Polylens in Safari")
                 }
@@ -205,7 +207,7 @@ struct HomeView: View {
     private var setupAction: some View {
         switch stage {
         case .noKey:
-            heroButton("Add API key", systemImage: "key.fill") { selection = .settings }
+            heroButton("Set up a provider", systemImage: "gearshape.fill") { selection = .settings }
         case .noModel:
             heroButton("Add a model", systemImage: "plus.circle.fill") { showModels = true }
         case .extensionOff:

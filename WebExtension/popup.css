@@ -631,6 +631,14 @@ body.ios-popup .locked-hint {
   margin-top: 0;
 }
 
+/* Finger-sized tap area that doesn't move the text. */
+body.ios-popup .locked-hint a,
+body.ipad-popup .locked-hint a {
+  display: inline-block;
+  padding: 14px 10px;
+  margin: -14px -10px;
+}
+
 body.ios-popup .label,
 body.ios-popup .subvalue,
 body.ios-popup .token-line span,

@@ -1,6 +1,6 @@
 # Polylens
 
-Polylens is a Safari Web Extension app for macOS 26, iOS 26, and iPadOS 26. It translates visible page text in place after explicit user action, sending text directly to the selected AI provider: OpenAI, Google Gemini, OpenRouter, or Groq. On macOS it can also translate with your ChatGPT Plus or Pro plan, without an API key.
+Polylens is a Safari Web Extension app for macOS 26, iOS 26, and iPadOS 26. It translates visible page text in place after explicit user action, sending text directly to the selected AI provider: OpenAI, Google Gemini, OpenRouter, or Groq. It can also translate with your ChatGPT Plus or Pro plan, without an API key.
 
 ## Project Layout
 
@@ -42,7 +42,7 @@ npm run test:webextension
 
 Open the containing app before enabling translation:
 
-- Enter an API key for each provider you want to use, or on macOS choose **Continue with ChatGPT** to use your ChatGPT plan.
+- Enter an API key for each provider you want to use, or choose **Continue with ChatGPT** to use your ChatGPT plan.
 - Add one or more saved models. Each saved model stores a provider and native model id, such as `gpt-5.4-mini`, `gemini-3-flash-preview`, `openai/gpt-5.4-mini`, or `openai/gpt-oss-20b`.
 - Choose the active model in the app or from the extension popup.
 - Choose a target language.
@@ -60,7 +60,7 @@ The content script keeps originals in page memory for restore, caches translated
 
 ## Privacy
 
-The extension sends visible page text directly to the selected provider only after the user triggers translation in Safari. API keys are stored in Keychain and are not exposed to the JavaScript page context. A ChatGPT sign-in is also stored in Keychain and stays on the Mac where you signed in. iCloud sync is off by default; when you turn it on, settings sync through iCloud and API keys through iCloud Keychain. Polylens does not use a developer-hosted backend.
+The extension sends visible page text directly to the selected provider only after the user triggers translation in Safari. API keys are stored in Keychain and are not exposed to the JavaScript page context. A ChatGPT sign-in is also stored in Keychain and stays on the device where you signed in. iCloud sync is off by default; when you turn it on, settings sync through iCloud and API keys through iCloud Keychain. Polylens does not use a developer-hosted backend.
 
 ## Third-Party Code
 

@@ -360,3 +360,61 @@ struct ChatGPTClientTests {
         #expect(server.requests.withLock { $0.isEmpty })
     }
 }
+
+@Suite("ChatGPT sign-in callback", .timeLimit(.minutes(1)))
+struct LoopbackCallbackListenerTests {
+    private final class NoRedirect: NSObject, URLSessionTaskDelegate {
+        func urlSession(
+            _ session: URLSession, task: URLSessionTask,
+            willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest
+        ) async -> URLRequest? { nil }
+    }
+
+    private func get(_ path: String, port: UInt16) async throws -> HTTPURLResponse {
+        let session = URLSession(configuration: .ephemeral)
+        defer { session.finishTasksAndInvalidate() }
+        let url = URL(string: "http://127.0.0.1:\(port)\(path)")!
+        let (_, response) = try await session.data(from: url, delegate: NoRedirect())
+        return try #require(response as? HTTPURLResponse)
+    }
+
+    @Test("sends a sign-in sheet to its completion URL, without the code")
+    func redirectsToCompletionURL() async throws {
+        let listener = LoopbackCallbackListener(completionURL: AppConstants.chatGPTSignInCompletionURL)
+        defer { listener.cancel() }
+        let port = try await listener.start()
+
+        let stray = try await get("/favicon.ico", port: port)
+        #expect(stray.statusCode == 404)
+        #expect(stray.value(forHTTPHeaderField: "Location") == nil)
+
+        let response = try await get("/auth/callback?code=secret&state=s", port: port)
+        #expect(response.statusCode == 302)
+        #expect(response.value(forHTTPHeaderField: "Location")
+            == AppConstants.chatGPTSignInCompletionURL.absoluteString)
+        #expect(try await listener.callback(state: "s", timeout: .seconds(5))["code"] == "secret")
+    }
+
+    @Test("still gets the callback on the same port after a restart")
+    func restartKeepsPort() async throws {
+        let listener = LoopbackCallbackListener()
+        defer { listener.cancel() }
+        let port = try await listener.start()
+        #expect(try await get("/", port: port).statusCode == 404)
+
+        try await listener.restart()
+        try await listener.restart()
+
+        #expect(try await get("/auth/callback?code=c&state=s", port: port).statusCode == 200)
+        #expect(try await listener.callback(state: "s", timeout: .seconds(5))["code"] == "c")
+    }
+
+    @Test("a restart doesn't revive a canceled listener")
+    func restartAfterCancel() async throws {
+        let listener = LoopbackCallbackListener()
+        let port = try await listener.start()
+        listener.cancel()
+        try await listener.restart()
+        await #expect(throws: (any Error).self) { try await get("/", port: port) }
+    }
+}

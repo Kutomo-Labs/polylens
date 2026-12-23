@@ -27,6 +27,8 @@ public enum AppConstants {
     public static let defaultChatGPTModel = "gpt-6-luna"
     /// Where users see and limit what Polylens uses of their ChatGPT plan.
     public static let chatGPTUsageURL = URL(string: "https://chatgpt.com/settings/usage")!
+    /// Closes the iOS sign-in sheet once the app has its answer. Carries nothing.
+    public static let chatGPTSignInCompletionURL = URL(string: "com.kutomo.polylens://chatgpt-sign-in")!
     // Cumulative input+output tokens per page session. Sized as a runaway
     // circuit breaker (whole-page re-translation, SPA mutation loops), not a
     // per-article cap: ~50k covers ~12k–15k source words, so legitimate
@@ -44,13 +46,7 @@ public enum AppConstants {
     // translating. Empty the set to relaunch a provider in a later release.
     // OpenRouter is parked here because its model variance caused more
     // structured-output failures than user benefit (June 2026).
-    // ChatGPT is macOS-only for now: its sign-in returns to 127.0.0.1, which is
-    // untested on iOS.
-    #if os(iOS)
-    public static let providersHiddenFromSetup: Set<TranslationProvider> = [.openRouter, .chatGPT]
-    #else
     public static let providersHiddenFromSetup: Set<TranslationProvider> = [.openRouter]
-    #endif
 
     // Per-request HTTP timeout for a single provider translate call. content.js
     // pre-chunks to the TranslationBatcher limits (25 segments / 64 KiB) so one

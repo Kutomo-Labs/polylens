@@ -23,6 +23,14 @@ public struct SettingsView: View {
         NavigationStack {
             Form {
                 Section {
+                    ChatGPTAccountRow(viewModel: viewModel)
+                } header: {
+                    SettingsSectionHeader(title: "ChatGPT Plan", systemImage: "person.crop.circle.fill")
+                } footer: {
+                    Text("Works with ChatGPT Plus and Pro. Your sign-in stays on this device and doesn't sync with iCloud.")
+                }
+
+                Section {
                     ForEach(viewModel.visibleKeyProviders, id: \.self) { provider in
                         ProviderKeyRow(
                             provider: provider,
@@ -37,7 +45,7 @@ public struct SettingsView: View {
                         .id(provider)
                     }
                 } header: {
-                    SettingsSectionHeader(title: "Providers", systemImage: "key.fill")
+                    SettingsSectionHeader(title: "API Keys", systemImage: "key.fill")
                 } footer: {
                     Text(viewModel.keyStorageText)
                 }
@@ -58,7 +66,7 @@ public struct SettingsView: View {
                     SettingsSectionHeader(title: "Models", systemImage: "cpu")
                 } footer: {
                     if !viewModel.hasAnyProviderKey {
-                        Text("Add a provider API key above before adding models.")
+                        Text("Sign in with ChatGPT or add an API key above before adding models.")
                     } else {
                         Text("Choose the model used for translation. The popup lets you switch quickly.")
                     }
@@ -963,7 +971,7 @@ struct SetupGuidanceRow: View {
     }
 }
 
-private extension View {
+extension View {
     @ViewBuilder
     func interceptPaste(_ handler: @escaping ([NSItemProvider]) -> Void) -> some View {
         #if os(macOS)
