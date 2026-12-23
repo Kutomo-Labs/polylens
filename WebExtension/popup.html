@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Polylens</title>
+    <link rel="stylesheet" href="popup.css">
+  </head>
+  <body>
+    <main class="popover command" aria-label="Polylens translation controls">
+      <section class="toolbar" aria-label="Polylens">
+        <div class="title">
+          <img class="app-icon" src="images/icon-48.svg" alt="" width="32" height="32">
+          <span>Polylens</span>
+        </div>
+        <button id="buildToggle" type="button" class="icon-button build-toggle" aria-expanded="false" aria-controls="buildFooter" title="Build information" aria-label="Build information">
+          <span class="chrome-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M12 17v-6"></path><path d="M12 7h.01"></path><circle cx="12" cy="12" r="9"></circle></svg>
+          </span>
+        </button>
+      </section>
+
+      <section id="buildFooter" class="build-panel" aria-label="Build details" hidden>
+        <div id="buildDetails" class="build-details">
+          <span id="buildExtension"></span>
+          <span class="build-sep" aria-hidden="true">·</span>
+          <span id="buildNative"></span>
+        </div>
+        <div id="buildDevRow" class="build-dev-row" hidden>
+          <span>Parallel requests</span>
+          <button id="concurrencyToggle" type="button" title="Diagnostic: how many translation chunks run at once. Set to 1 to test whether overlapping native requests cause Safari hangs. Applies to pages loaded after the change."></button>
+        </div>
+      </section>
+
+      <div id="staleExtensionBanner" class="stale-banner" role="alert" hidden></div>
+
+      <section id="articleDetectionRow" class="segmented" aria-label="Translation scope">
+        <button id="articleModeButton" class="segment selected" type="button" aria-pressed="true">
+          <span class="chrome-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><path d="M4 6h16"></path><path d="M4 12h10"></path><path d="M4 18h12"></path></svg>
+          </span>
+          <span>Article</span>
+        </button>
+        <button id="visibleModeButton" class="segment" type="button" aria-pressed="false">
+          <span class="chrome-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24"><rect x="4" y="5" width="16" height="14" rx="2"></rect><path d="M8 9h8"></path><path d="M8 13h5"></path></svg>
+          </span>
+          <span>Whole page</span>
+        </button>
+        <input type="checkbox" id="articleDetectionToggle" checked hidden>
+      </section>
+
+      <button id="translateButton" class="primary" type="button" disabled>
+        <span id="primaryIcon" class="chrome-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24"><path d="M5 12h14"></path><path d="m13 6 6 6-6 6"></path></svg>
+        </span>
+        <span id="primaryLabel">Translate Page</span>
+      </button>
+
+      <section class="compact-grid" aria-label="Translation settings">
+        <label class="value-card selectable" for="targetLanguage">
+          <span class="value-card-body">
+            <span class="label">Language</span>
+            <span id="languageDisplay" class="value">Loading…</span>
+          </span>
+          <select id="targetLanguage" aria-label="Target language" disabled>
+            <option value="BG">Bulgarian</option>
+            <option value="ZH-HANS">Chinese (Simplified)</option>
+            <option value="ZH-HANT">Chinese (Traditional)</option>
+            <option value="CS">Czech</option>
+            <option value="DA">Danish</option>
+            <option value="NL">Dutch</option>
+            <option value="EN-US">English (American)</option>
+            <option value="EN-GB">English (British)</option>
+            <option value="ET">Estonian</option>
+            <option value="FI">Finnish</option>
+            <option value="FR">French</option>
+            <option value="DE">German</option>
+            <option value="EL">Greek</option>
+            <option value="HU">Hungarian</option>
+            <option value="ID">Indonesian</option>
+            <option value="IT">Italian</option>
+            <option value="JA">Japanese</option>
+            <option value="KO">Korean</option>
+            <option value="LV">Latvian</option>
+            <option value="LT">Lithuanian</option>
+            <option value="NB">Norwegian Bokmål</option>
+            <option value="PL">Polish</option>
+            <option value="PT-BR">Portuguese (Brazilian)</option>
+            <option value="PT-PT">Portuguese (European)</option>
+            <option value="RO">Romanian</option>
+            <option value="RU">Russian</option>
+            <option value="SK">Slovak</option>
+            <option value="SL">Slovenian</option>
+            <option value="ES">Spanish</option>
+            <option value="SV">Swedish</option>
+            <option value="TR">Turkish</option>
+            <option value="UK">Ukrainian</option>
+          </select>
+          <span class="chevron" aria-hidden="true"></span>
+        </label>
+
+        <label id="modelField" class="value-card selectable" for="modelSelect">
+          <span class="value-card-body">
+            <span class="label">Model</span>
+            <span id="modelProviderDisplay" class="value">Loading…</span>
+            <span id="modelDisplay" class="subvalue"></span>
+          </span>
+          <select id="modelSelect" aria-label="Model" disabled></select>
+          <span class="chevron" aria-hidden="true"></span>
+        </label>
+      </section>
+
+      <p id="chatGPTPlanHint" class="locked-hint" hidden>
+        Using ChatGPT plan · <a id="chatGPTUsageLink" href="https://chatgpt.com/settings/usage">Manage usage</a>
+      </p>
+      <p id="lockedHint" class="locked-hint" hidden>Restore the original page to change the language or scope.</p>
+
+      <section id="usageMeter" class="bottom-bar" style="--progress: 0%" aria-label="Token usage on this page">
+        <div class="token-line">
+          <span>Tokens on this page</span>
+          <b id="usageState">–</b>
+        </div>
+        <div class="meter" aria-hidden="true"><span></span></div>
+      </section>
+
+      <p id="errorMessage" class="error-message" role="alert" hidden></p>
+    </main>
+    <script src="build-info.js"></script>
+    <script src="popup.js"></script>
+  </body>
+</html>

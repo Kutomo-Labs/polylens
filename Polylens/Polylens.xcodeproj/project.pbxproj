@@ -1,0 +1,1155 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		AA0006000000000000000001 /* PolylensCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0005000000000000000001 /* PolylensCore */; };
+		AA0006000000000000000002 /* PolylensAppUI in Frameworks */ = {isa = PBXBuildFile; productRef = AA0005000000000000000002 /* PolylensAppUI */; };
+		AA0006000000000000000003 /* PolylensCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0005000000000000000003 /* PolylensCore */; };
+		AA0006000000000000000004 /* PolylensAppUI in Frameworks */ = {isa = PBXBuildFile; productRef = AA0005000000000000000004 /* PolylensAppUI */; };
+		AA0006000000000000000005 /* PolylensCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0005000000000000000005 /* PolylensCore */; };
+		AA0006000000000000000006 /* PolylensExtensionCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0005000000000000000006 /* PolylensExtensionCore */; };
+		AA0006000000000000000007 /* PolylensCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0005000000000000000007 /* PolylensCore */; };
+		AA0006000000000000000008 /* PolylensExtensionCore in Frameworks */ = {isa = PBXBuildFile; productRef = AA0005000000000000000008 /* PolylensExtensionCore */; };
+		AA0008000000000000000001 /* PolylensApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0007000000000000000001 /* PolylensApp.swift */; };
+		AA0008000000000000000002 /* PolylensApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = AA0007000000000000000002 /* PolylensApp.swift */; };
+		E220088D2FA7888000DCE940 /* LaunchScreenModern.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = E220088B2FA7888000DCE940 /* LaunchScreenModern.storyboard */; };
+		E22008A32FA7888000DCE940 /* Polylens Extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E22008A22FA7888000DCE940 /* Polylens Extension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E22008AD2FA7888000DCE940 /* Polylens Extension.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = E22008AC2FA7888000DCE940 /* Polylens Extension.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		E22008BC2FA7888000DCE940 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E220087D2FA7888000DCE940 /* Assets.xcassets */; };
+		E22008BD2FA7888000DCE940 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = E220087D2FA7888000DCE940 /* Assets.xcassets */; };
+		E22008BE2FA7888000DCE940 /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = E220087F2FA7888000DCE940 /* SafariWebExtensionHandler.swift */; };
+		E22008BF2FA7888000DCE940 /* SafariWebExtensionHandler.swift in Sources */ = {isa = PBXBuildFile; fileRef = E220087F2FA7888000DCE940 /* SafariWebExtensionHandler.swift */; };
+		E22008E92FA7888000DCE940 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = E22008EB2FA7888000DCE940 /* AppIcon.icon */; };
+		E22008EA2FA7888000DCE940 /* AppIcon.icon in Resources */ = {isa = PBXBuildFile; fileRef = E22008EB2FA7888000DCE940 /* AppIcon.icon */; };
+		E22009102FA7888000DCE940 /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = E22009002FA7888000DCE940 /* manifest.json */; };
+		E22009112FA7888000DCE940 /* popup.html in Resources */ = {isa = PBXBuildFile; fileRef = E22009012FA7888000DCE940 /* popup.html */; };
+		E22009122FA7888000DCE940 /* popup.css in Resources */ = {isa = PBXBuildFile; fileRef = E22009022FA7888000DCE940 /* popup.css */; };
+		E22009132FA7888000DCE940 /* popup.js in Resources */ = {isa = PBXBuildFile; fileRef = E22009032FA7888000DCE940 /* popup.js */; };
+		E22009142FA7888000DCE940 /* background.js in Resources */ = {isa = PBXBuildFile; fileRef = E22009042FA7888000DCE940 /* background.js */; };
+		E22009152FA7888000DCE940 /* content.js in Resources */ = {isa = PBXBuildFile; fileRef = E22009052FA7888000DCE940 /* content.js */; };
+		E22009162FA7888000DCE940 /* readability.js in Resources */ = {isa = PBXBuildFile; fileRef = E22009062FA7888000DCE940 /* readability.js */; };
+		E22009172FA7888000DCE940 /* images in Resources */ = {isa = PBXBuildFile; fileRef = E22009072FA7888000DCE940 /* images */; };
+		E22009182FA7888000DCE940 /* _locales in Resources */ = {isa = PBXBuildFile; fileRef = E22009082FA7888000DCE940 /* _locales */; };
+		E22009202FA7888000DCE940 /* manifest.json in Resources */ = {isa = PBXBuildFile; fileRef = E22009002FA7888000DCE940 /* manifest.json */; };
+		E22009212FA7888000DCE940 /* popup.html in Resources */ = {isa = PBXBuildFile; fileRef = E22009012FA7888000DCE940 /* popup.html */; };
+		E22009222FA7888000DCE940 /* popup.css in Resources */ = {isa = PBXBuildFile; fileRef = E22009022FA7888000DCE940 /* popup.css */; };
+		E22009232FA7888000DCE940 /* popup.js in Resources */ = {isa = PBXBuildFile; fileRef = E22009032FA7888000DCE940 /* popup.js */; };
+		E22009242FA7888000DCE940 /* background.js in Resources */ = {isa = PBXBuildFile; fileRef = E22009042FA7888000DCE940 /* background.js */; };
+		E22009252FA7888000DCE940 /* content.js in Resources */ = {isa = PBXBuildFile; fileRef = E22009052FA7888000DCE940 /* content.js */; };
+		E22009262FA7888000DCE940 /* readability.js in Resources */ = {isa = PBXBuildFile; fileRef = E22009062FA7888000DCE940 /* readability.js */; };
+		E22009272FA7888000DCE940 /* images in Resources */ = {isa = PBXBuildFile; fileRef = E22009072FA7888000DCE940 /* images */; };
+		E22009282FA7888000DCE940 /* _locales in Resources */ = {isa = PBXBuildFile; fileRef = E22009082FA7888000DCE940 /* _locales */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		E22008A42FA7888000DCE940 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E22008712FA7887E00DCE940 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E22008A12FA7888000DCE940;
+			remoteInfo = "Polylens Extension (iOS)";
+		};
+		E22008AE2FA7888000DCE940 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = E22008712FA7887E00DCE940 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E22008AB2FA7888000DCE940;
+			remoteInfo = "Polylens Extension (macOS)";
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		E22008C52FA7888000DCE940 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				E22008A32FA7888000DCE940 /* Polylens Extension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E22008CC2FA7888000DCE940 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				E22008AD2FA7888000DCE940 /* Polylens Extension.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
+
+/* Begin PBXFileReference section */
+		AA0007000000000000000001 /* PolylensApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolylensApp.swift; sourceTree = "<group>"; };
+		AA0007000000000000000002 /* PolylensApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PolylensApp.swift; sourceTree = "<group>"; };
+		E220087D2FA7888000DCE940 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		E220087F2FA7888000DCE940 /* SafariWebExtensionHandler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SafariWebExtensionHandler.swift; sourceTree = "<group>"; };
+		E22008842FA7888000DCE940 /* Polylens.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Polylens.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E220088C2FA7888000DCE940 /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreenModern.storyboard; sourceTree = "<group>"; };
+		E22008912FA7888000DCE940 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		E22008962FA7888000DCE940 /* Polylens.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = Polylens.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		E220089D2FA7888000DCE940 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		E22008A22FA7888000DCE940 /* Polylens Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Polylens Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		E22008A72FA7888000DCE940 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		E22008AC2FA7888000DCE940 /* Polylens Extension.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "Polylens Extension.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		E22008B12FA7888000DCE940 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		E22008EB2FA7888000DCE940 /* AppIcon.icon */ = {isa = PBXFileReference; lastKnownFileType = folder.iconcomposer.icon; name = AppIcon.icon; path = ../AppIcon.icon; sourceTree = SOURCE_ROOT; };
+		E22009002FA7888000DCE940 /* manifest.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = manifest.json; sourceTree = "<group>"; };
+		E22009012FA7888000DCE940 /* popup.html */ = {isa = PBXFileReference; lastKnownFileType = text.html; path = popup.html; sourceTree = "<group>"; };
+		E22009022FA7888000DCE940 /* popup.css */ = {isa = PBXFileReference; lastKnownFileType = text.css; path = popup.css; sourceTree = "<group>"; };
+		E22009032FA7888000DCE940 /* popup.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = popup.js; sourceTree = "<group>"; };
+		E22009042FA7888000DCE940 /* background.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = background.js; sourceTree = "<group>"; };
+		E22009052FA7888000DCE940 /* content.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = content.js; sourceTree = "<group>"; };
+		E22009062FA7888000DCE940 /* readability.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = readability.js; sourceTree = "<group>"; };
+		E22009072FA7888000DCE940 /* images */ = {isa = PBXFileReference; lastKnownFileType = folder; path = images; sourceTree = "<group>"; };
+		E22009082FA7888000DCE940 /* _locales */ = {isa = PBXFileReference; lastKnownFileType = folder; path = _locales; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		E22008812FA7888000DCE940 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0006000000000000000001 /* PolylensCore in Frameworks */,
+				AA0006000000000000000002 /* PolylensAppUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E22008932FA7888000DCE940 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0006000000000000000003 /* PolylensCore in Frameworks */,
+				AA0006000000000000000004 /* PolylensAppUI in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E220089F2FA7888000DCE940 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0006000000000000000005 /* PolylensCore in Frameworks */,
+				AA0006000000000000000006 /* PolylensExtensionCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E22008A92FA7888000DCE940 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0006000000000000000007 /* PolylensCore in Frameworks */,
+				AA0006000000000000000008 /* PolylensExtensionCore in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		E22008702FA7887E00DCE940 = {
+			isa = PBXGroup;
+			children = (
+				E22008752FA7887F00DCE940 /* Shared (App) */,
+				E220087E2FA7888000DCE940 /* Shared (Extension) */,
+				E22008FE2FA7888000DCE940 /* WebExtension */,
+				E22008EB2FA7888000DCE940 /* AppIcon.icon */,
+				E22008862FA7888000DCE940 /* iOS (App) */,
+				E22008972FA7888000DCE940 /* macOS (App) */,
+				E22008A62FA7888000DCE940 /* iOS (Extension) */,
+				E22008B02FA7888000DCE940 /* macOS (Extension) */,
+				E22008852FA7888000DCE940 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		E22008752FA7887F00DCE940 /* Shared (App) */ = {
+			isa = PBXGroup;
+			children = (
+				E220087D2FA7888000DCE940 /* Assets.xcassets */,
+			);
+			path = "Shared (App)";
+			sourceTree = "<group>";
+		};
+		E220087E2FA7888000DCE940 /* Shared (Extension) */ = {
+			isa = PBXGroup;
+			children = (
+				E220087F2FA7888000DCE940 /* SafariWebExtensionHandler.swift */,
+			);
+			path = "Shared (Extension)";
+			sourceTree = "<group>";
+		};
+		E22008852FA7888000DCE940 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				E22008842FA7888000DCE940 /* Polylens.app */,
+				E22008962FA7888000DCE940 /* Polylens.app */,
+				E22008A22FA7888000DCE940 /* Polylens Extension.appex */,
+				E22008AC2FA7888000DCE940 /* Polylens Extension.appex */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		E22008862FA7888000DCE940 /* iOS (App) */ = {
+			isa = PBXGroup;
+			children = (
+				AA0007000000000000000001 /* PolylensApp.swift */,
+				E220088B2FA7888000DCE940 /* LaunchScreenModern.storyboard */,
+				E22008912FA7888000DCE940 /* Info.plist */,
+			);
+			path = "iOS (App)";
+			sourceTree = "<group>";
+		};
+		E22008972FA7888000DCE940 /* macOS (App) */ = {
+			isa = PBXGroup;
+			children = (
+				AA0007000000000000000002 /* PolylensApp.swift */,
+				E220089D2FA7888000DCE940 /* Info.plist */,
+			);
+			path = "macOS (App)";
+			sourceTree = "<group>";
+		};
+		E22008A62FA7888000DCE940 /* iOS (Extension) */ = {
+			isa = PBXGroup;
+			children = (
+				E22008A72FA7888000DCE940 /* Info.plist */,
+			);
+			path = "iOS (Extension)";
+			sourceTree = "<group>";
+		};
+		E22008B02FA7888000DCE940 /* macOS (Extension) */ = {
+			isa = PBXGroup;
+			children = (
+				E22008B12FA7888000DCE940 /* Info.plist */,
+			);
+			path = "macOS (Extension)";
+			sourceTree = "<group>";
+		};
+		E22008FE2FA7888000DCE940 /* WebExtension */ = {
+			isa = PBXGroup;
+			children = (
+				E22009002FA7888000DCE940 /* manifest.json */,
+				E22009012FA7888000DCE940 /* popup.html */,
+				E22009022FA7888000DCE940 /* popup.css */,
+				E22009032FA7888000DCE940 /* popup.js */,
+				E22009042FA7888000DCE940 /* background.js */,
+				E22009052FA7888000DCE940 /* content.js */,
+				E22009062FA7888000DCE940 /* readability.js */,
+				E22009072FA7888000DCE940 /* images */,
+				E22009082FA7888000DCE940 /* _locales */,
+			);
+			name = WebExtension;
+			path = ../WebExtension;
+			sourceTree = SOURCE_ROOT;
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		E22008832FA7888000DCE940 /* Polylens (iOS) */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E22008C62FA7888000DCE940 /* Build configuration list for PBXNativeTarget "Polylens (iOS)" */;
+			buildPhases = (
+				E22008802FA7888000DCE940 /* Sources */,
+				E22008812FA7888000DCE940 /* Frameworks */,
+				E22008822FA7888000DCE940 /* Resources */,
+				E22008C52FA7888000DCE940 /* Embed Foundation Extensions */,
+				AA0010000000000000000001 /* Stamp build info */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E22008A52FA7888000DCE940 /* PBXTargetDependency */,
+			);
+			name = "Polylens (iOS)";
+			packageProductDependencies = (
+				AA0005000000000000000001 /* PolylensCore */,
+				AA0005000000000000000002 /* PolylensAppUI */,
+			);
+			productName = "Polylens (iOS)";
+			productReference = E22008842FA7888000DCE940 /* Polylens.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E22008952FA7888000DCE940 /* Polylens (macOS) */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E22008CD2FA7888000DCE940 /* Build configuration list for PBXNativeTarget "Polylens (macOS)" */;
+			buildPhases = (
+				E22008922FA7888000DCE940 /* Sources */,
+				E22008932FA7888000DCE940 /* Frameworks */,
+				E22008942FA7888000DCE940 /* Resources */,
+				E22008CC2FA7888000DCE940 /* Embed Foundation Extensions */,
+				AA0010000000000000000002 /* Stamp build info */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				E22008AF2FA7888000DCE940 /* PBXTargetDependency */,
+			);
+			name = "Polylens (macOS)";
+			packageProductDependencies = (
+				AA0005000000000000000003 /* PolylensCore */,
+				AA0005000000000000000004 /* PolylensAppUI */,
+			);
+			productName = "Polylens (macOS)";
+			productReference = E22008962FA7888000DCE940 /* Polylens.app */;
+			productType = "com.apple.product-type.application";
+		};
+		E22008A12FA7888000DCE940 /* Polylens Extension (iOS) */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E22008C22FA7888000DCE940 /* Build configuration list for PBXNativeTarget "Polylens Extension (iOS)" */;
+			buildPhases = (
+				E220089E2FA7888000DCE940 /* Sources */,
+				E220089F2FA7888000DCE940 /* Frameworks */,
+				E22008A02FA7888000DCE940 /* Resources */,
+				AA0010000000000000000003 /* Stamp build info */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "Polylens Extension (iOS)";
+			packageProductDependencies = (
+				AA0005000000000000000005 /* PolylensCore */,
+				AA0005000000000000000006 /* PolylensExtensionCore */,
+			);
+			productName = "Polylens Extension (iOS)";
+			productReference = E22008A22FA7888000DCE940 /* Polylens Extension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+		E22008AB2FA7888000DCE940 /* Polylens Extension (macOS) */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E22008C92FA7888000DCE940 /* Build configuration list for PBXNativeTarget "Polylens Extension (macOS)" */;
+			buildPhases = (
+				E22008A82FA7888000DCE940 /* Sources */,
+				E22008A92FA7888000DCE940 /* Frameworks */,
+				E22008AA2FA7888000DCE940 /* Resources */,
+				AA0010000000000000000004 /* Stamp build info */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = "Polylens Extension (macOS)";
+			packageProductDependencies = (
+				AA0005000000000000000007 /* PolylensCore */,
+				AA0005000000000000000008 /* PolylensExtensionCore */,
+			);
+			productName = "Polylens Extension (macOS)";
+			productReference = E22008AC2FA7888000DCE940 /* Polylens Extension.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		E22008712FA7887E00DCE940 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 2640;
+				LastUpgradeCheck = 2700;
+				TargetAttributes = {
+					E22008832FA7888000DCE940 = {
+						CreatedOnToolsVersion = 26.4.1;
+					};
+					E22008952FA7888000DCE940 = {
+						CreatedOnToolsVersion = 26.4.1;
+					};
+					E22008A12FA7888000DCE940 = {
+						CreatedOnToolsVersion = 26.4.1;
+					};
+					E22008AB2FA7888000DCE940 = {
+						CreatedOnToolsVersion = 26.4.1;
+					};
+				};
+			};
+			buildConfigurationList = E22008742FA7887E00DCE940 /* Build configuration list for PBXProject "Polylens" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = E22008702FA7887E00DCE940;
+			minimizedProjectReferenceProxies = 1;
+			packageReferences = (
+				AA0004000000000000000001 /* XCLocalSwiftPackageReference ".." */,
+			);
+			preferredProjectObjectVersion = 77;
+			productRefGroup = E22008852FA7888000DCE940 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E22008832FA7888000DCE940 /* Polylens (iOS) */,
+				E22008952FA7888000DCE940 /* Polylens (macOS) */,
+				E22008A12FA7888000DCE940 /* Polylens Extension (iOS) */,
+				E22008AB2FA7888000DCE940 /* Polylens Extension (macOS) */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		E22008822FA7888000DCE940 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E220088D2FA7888000DCE940 /* LaunchScreenModern.storyboard in Resources */,
+				E22008BC2FA7888000DCE940 /* Assets.xcassets in Resources */,
+				E22008E92FA7888000DCE940 /* AppIcon.icon in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E22008942FA7888000DCE940 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E22008EA2FA7888000DCE940 /* AppIcon.icon in Resources */,
+				E22008BD2FA7888000DCE940 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E22008A02FA7888000DCE940 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E22009102FA7888000DCE940 /* manifest.json in Resources */,
+				E22009112FA7888000DCE940 /* popup.html in Resources */,
+				E22009122FA7888000DCE940 /* popup.css in Resources */,
+				E22009132FA7888000DCE940 /* popup.js in Resources */,
+				E22009142FA7888000DCE940 /* background.js in Resources */,
+				E22009152FA7888000DCE940 /* content.js in Resources */,
+				E22009162FA7888000DCE940 /* readability.js in Resources */,
+				E22009172FA7888000DCE940 /* images in Resources */,
+				E22009182FA7888000DCE940 /* _locales in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E22008AA2FA7888000DCE940 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E22009202FA7888000DCE940 /* manifest.json in Resources */,
+				E22009212FA7888000DCE940 /* popup.html in Resources */,
+				E22009222FA7888000DCE940 /* popup.css in Resources */,
+				E22009232FA7888000DCE940 /* popup.js in Resources */,
+				E22009242FA7888000DCE940 /* background.js in Resources */,
+				E22009252FA7888000DCE940 /* content.js in Resources */,
+				E22009262FA7888000DCE940 /* readability.js in Resources */,
+				E22009272FA7888000DCE940 /* images in Resources */,
+				E22009282FA7888000DCE940 /* _locales in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		AA0010000000000000000001 /* Stamp build info */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Stamp build info";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nSHA=\"unknown\"\nif command -v git >/dev/null 2>&1; then\n  SHA=$(cd \"$SRCROOT\" && git rev-parse --short HEAD 2>/dev/null || echo \"unknown\")\n  if [ -n \"$(cd \"$SRCROOT\" && git status --porcelain 2>/dev/null | head -c 1)\" ]; then\n    SHA=\"${SHA}+dirty\"\n  fi\nfi\nTIME=$(date -u +\"%Y-%m-%d %H:%M:%SZ\")\nINFO_PLIST=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\nif [ -f \"$INFO_PLIST\" ]; then\n  /usr/libexec/PlistBuddy -c \"Delete :PolylensBuildSHA\" \"$INFO_PLIST\" 2>/dev/null || true\n  /usr/libexec/PlistBuddy -c \"Add :PolylensBuildSHA string $SHA\" \"$INFO_PLIST\"\n  /usr/libexec/PlistBuddy -c \"Delete :PolylensBuildTime\" \"$INFO_PLIST\" 2>/dev/null || true\n  /usr/libexec/PlistBuddy -c \"Add :PolylensBuildTime string $TIME\" \"$INFO_PLIST\"\nfi\nif [ \"$PRODUCT_TYPE\" = \"com.apple.product-type.app-extension\" ]; then\n  RES_DIR=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\n  if [ -d \"$RES_DIR\" ]; then\n    printf 'globalThis.POLYLENS_BUILD = { sha: \"%s\", time: \"%s\" };\\n' \"$SHA\" \"$TIME\" > \"$RES_DIR/build-info.js\"\n  fi\nfi\n";
+		};
+		AA0010000000000000000002 /* Stamp build info */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Stamp build info";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nSHA=\"unknown\"\nif command -v git >/dev/null 2>&1; then\n  SHA=$(cd \"$SRCROOT\" && git rev-parse --short HEAD 2>/dev/null || echo \"unknown\")\n  if [ -n \"$(cd \"$SRCROOT\" && git status --porcelain 2>/dev/null | head -c 1)\" ]; then\n    SHA=\"${SHA}+dirty\"\n  fi\nfi\nTIME=$(date -u +\"%Y-%m-%d %H:%M:%SZ\")\nINFO_PLIST=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\nif [ -f \"$INFO_PLIST\" ]; then\n  /usr/libexec/PlistBuddy -c \"Delete :PolylensBuildSHA\" \"$INFO_PLIST\" 2>/dev/null || true\n  /usr/libexec/PlistBuddy -c \"Add :PolylensBuildSHA string $SHA\" \"$INFO_PLIST\"\n  /usr/libexec/PlistBuddy -c \"Delete :PolylensBuildTime\" \"$INFO_PLIST\" 2>/dev/null || true\n  /usr/libexec/PlistBuddy -c \"Add :PolylensBuildTime string $TIME\" \"$INFO_PLIST\"\nfi\nif [ \"$PRODUCT_TYPE\" = \"com.apple.product-type.app-extension\" ]; then\n  RES_DIR=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\n  if [ -d \"$RES_DIR\" ]; then\n    printf 'globalThis.POLYLENS_BUILD = { sha: \"%s\", time: \"%s\" };\\n' \"$SHA\" \"$TIME\" > \"$RES_DIR/build-info.js\"\n  fi\nfi\n";
+		};
+		AA0010000000000000000003 /* Stamp build info */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Stamp build info";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nSHA=\"unknown\"\nif command -v git >/dev/null 2>&1; then\n  SHA=$(cd \"$SRCROOT\" && git rev-parse --short HEAD 2>/dev/null || echo \"unknown\")\n  if [ -n \"$(cd \"$SRCROOT\" && git status --porcelain 2>/dev/null | head -c 1)\" ]; then\n    SHA=\"${SHA}+dirty\"\n  fi\nfi\nTIME=$(date -u +\"%Y-%m-%d %H:%M:%SZ\")\nINFO_PLIST=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\nif [ -f \"$INFO_PLIST\" ]; then\n  /usr/libexec/PlistBuddy -c \"Delete :PolylensBuildSHA\" \"$INFO_PLIST\" 2>/dev/null || true\n  /usr/libexec/PlistBuddy -c \"Add :PolylensBuildSHA string $SHA\" \"$INFO_PLIST\"\n  /usr/libexec/PlistBuddy -c \"Delete :PolylensBuildTime\" \"$INFO_PLIST\" 2>/dev/null || true\n  /usr/libexec/PlistBuddy -c \"Add :PolylensBuildTime string $TIME\" \"$INFO_PLIST\"\nfi\nif [ \"$PRODUCT_TYPE\" = \"com.apple.product-type.app-extension\" ]; then\n  RES_DIR=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\n  if [ -d \"$RES_DIR\" ]; then\n    printf 'globalThis.POLYLENS_BUILD = { sha: \"%s\", time: \"%s\" };\\n' \"$SHA\" \"$TIME\" > \"$RES_DIR/build-info.js\"\n  fi\nfi\n";
+		};
+		AA0010000000000000000004 /* Stamp build info */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Stamp build info";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "set -e\nSHA=\"unknown\"\nif command -v git >/dev/null 2>&1; then\n  SHA=$(cd \"$SRCROOT\" && git rev-parse --short HEAD 2>/dev/null || echo \"unknown\")\n  if [ -n \"$(cd \"$SRCROOT\" && git status --porcelain 2>/dev/null | head -c 1)\" ]; then\n    SHA=\"${SHA}+dirty\"\n  fi\nfi\nTIME=$(date -u +\"%Y-%m-%d %H:%M:%SZ\")\nINFO_PLIST=\"$TARGET_BUILD_DIR/$INFOPLIST_PATH\"\nif [ -f \"$INFO_PLIST\" ]; then\n  /usr/libexec/PlistBuddy -c \"Delete :PolylensBuildSHA\" \"$INFO_PLIST\" 2>/dev/null || true\n  /usr/libexec/PlistBuddy -c \"Add :PolylensBuildSHA string $SHA\" \"$INFO_PLIST\"\n  /usr/libexec/PlistBuddy -c \"Delete :PolylensBuildTime\" \"$INFO_PLIST\" 2>/dev/null || true\n  /usr/libexec/PlistBuddy -c \"Add :PolylensBuildTime string $TIME\" \"$INFO_PLIST\"\nfi\nif [ \"$PRODUCT_TYPE\" = \"com.apple.product-type.app-extension\" ]; then\n  RES_DIR=\"$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH\"\n  if [ -d \"$RES_DIR\" ]; then\n    printf 'globalThis.POLYLENS_BUILD = { sha: \"%s\", time: \"%s\" };\\n' \"$SHA\" \"$TIME\" > \"$RES_DIR/build-info.js\"\n  fi\nfi\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		E22008802FA7888000DCE940 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0008000000000000000001 /* PolylensApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E22008922FA7888000DCE940 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				AA0008000000000000000002 /* PolylensApp.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E220089E2FA7888000DCE940 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E22008BE2FA7888000DCE940 /* SafariWebExtensionHandler.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E22008A82FA7888000DCE940 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E22008BF2FA7888000DCE940 /* SafariWebExtensionHandler.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		E22008A52FA7888000DCE940 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E22008A12FA7888000DCE940 /* Polylens Extension (iOS) */;
+			targetProxy = E22008A42FA7888000DCE940 /* PBXContainerItemProxy */;
+		};
+		E22008AF2FA7888000DCE940 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E22008AB2FA7888000DCE940 /* Polylens Extension (macOS) */;
+			targetProxy = E22008AE2FA7888000DCE940 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin PBXVariantGroup section */
+		E220088B2FA7888000DCE940 /* LaunchScreenModern.storyboard */ = {
+			isa = PBXVariantGroup;
+			children = (
+				E220088C2FA7888000DCE940 /* Base */,
+			);
+			name = LaunchScreenModern.storyboard;
+			sourceTree = "<group>";
+		};
+/* End PBXVariantGroup section */
+
+/* Begin XCBuildConfiguration section */
+		E22008C02FA7888000DCE940 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = 88PHA27UWU;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "DEBUG $(inherited)";
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		E22008C12FA7888000DCE940 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++20";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				DEAD_CODE_STRIPPING = YES;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = 88PHA27UWU;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu17;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+			};
+			name = Release;
+		};
+		E22008C32FA7888000DCE940 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ../Extension/Shared/PolylensExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "iOS (Extension)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Polylens Extension";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+					"-framework",
+					Security,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kutomo.polylens.Extension;
+				PRODUCT_NAME = "Polylens Extension";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E22008C42FA7888000DCE940 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ../Extension/Shared/PolylensExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "iOS (Extension)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Polylens Extension";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+					"-framework",
+					Security,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kutomo.polylens.Extension;
+				PRODUCT_NAME = "Polylens Extension";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		E22008C72FA7888000DCE940 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ../App/Shared/Polylens.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "iOS (App)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Polylens;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreenModern;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+					"-framework",
+					WebKit,
+					"-framework",
+					Security,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kutomo.polylens;
+				PRODUCT_NAME = Polylens;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		E22008C82FA7888000DCE940 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ../App/Shared/Polylens.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "iOS (App)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Polylens;
+				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
+				INFOPLIST_KEY_UILaunchStoryboardName = LaunchScreenModern;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				INFOPLIST_KEY_UISupportedInterfaceOrientations_iPad = "UIInterfaceOrientationPortrait UIInterfaceOrientationPortraitUpsideDown UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+					"-framework",
+					WebKit,
+					"-framework",
+					Security,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kutomo.polylens;
+				PRODUCT_NAME = Polylens;
+				SDKROOT = iphoneos;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		E22008CA2FA7888000DCE940 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ../Extension/Shared/PolylensExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "macOS (Extension)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Polylens Extension";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+					"-framework",
+					Security,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kutomo.polylens.Extension;
+				PRODUCT_NAME = "Polylens Extension";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		E22008CB2FA7888000DCE940 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = ../Extension/Shared/PolylensExtension.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "macOS (Extension)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Polylens Extension";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+					"@executable_path/../../../../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+					"-framework",
+					Security,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kutomo.polylens.Extension;
+				PRODUCT_NAME = "Polylens Extension";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = macosx;
+				SKIP_INSTALL = YES;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+		E22008CE2FA7888000DCE940 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ../App/Shared/Polylens.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "macOS (App)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Polylens;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+					"-framework",
+					WebKit,
+					"-framework",
+					Security,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kutomo.polylens;
+				PRODUCT_NAME = Polylens;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Debug;
+		};
+		E22008CF2FA7888000DCE940 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = ../App/Shared/Polylens.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = YES;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				ENABLE_USER_SELECTED_FILES = readonly;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "macOS (App)/Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = Polylens;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.utilities";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				OTHER_LDFLAGS = (
+					"-framework",
+					SafariServices,
+					"-framework",
+					WebKit,
+					"-framework",
+					Security,
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.kutomo.polylens;
+				PRODUCT_NAME = Polylens;
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				REGISTER_APP_GROUPS = YES;
+				SDKROOT = macosx;
+				STRING_CATALOG_GENERATE_SYMBOLS = YES;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 6.0;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		E22008742FA7887E00DCE940 /* Build configuration list for PBXProject "Polylens" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E22008C02FA7888000DCE940 /* Debug */,
+				E22008C12FA7888000DCE940 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E22008C22FA7888000DCE940 /* Build configuration list for PBXNativeTarget "Polylens Extension (iOS)" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E22008C32FA7888000DCE940 /* Debug */,
+				E22008C42FA7888000DCE940 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E22008C62FA7888000DCE940 /* Build configuration list for PBXNativeTarget "Polylens (iOS)" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E22008C72FA7888000DCE940 /* Debug */,
+				E22008C82FA7888000DCE940 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E22008C92FA7888000DCE940 /* Build configuration list for PBXNativeTarget "Polylens Extension (macOS)" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E22008CA2FA7888000DCE940 /* Debug */,
+				E22008CB2FA7888000DCE940 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		E22008CD2FA7888000DCE940 /* Build configuration list for PBXNativeTarget "Polylens (macOS)" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				E22008CE2FA7888000DCE940 /* Debug */,
+				E22008CF2FA7888000DCE940 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+
+/* Begin XCLocalSwiftPackageReference section */
+		AA0004000000000000000001 /* XCLocalSwiftPackageReference ".." */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ..;
+		};
+/* End XCLocalSwiftPackageReference section */
+
+/* Begin XCSwiftPackageProductDependency section */
+		AA0005000000000000000001 /* PolylensCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0004000000000000000001 /* XCLocalSwiftPackageReference ".." */;
+			productName = PolylensCore;
+		};
+		AA0005000000000000000002 /* PolylensAppUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0004000000000000000001 /* XCLocalSwiftPackageReference ".." */;
+			productName = PolylensAppUI;
+		};
+		AA0005000000000000000003 /* PolylensCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0004000000000000000001 /* XCLocalSwiftPackageReference ".." */;
+			productName = PolylensCore;
+		};
+		AA0005000000000000000004 /* PolylensAppUI */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0004000000000000000001 /* XCLocalSwiftPackageReference ".." */;
+			productName = PolylensAppUI;
+		};
+		AA0005000000000000000005 /* PolylensCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0004000000000000000001 /* XCLocalSwiftPackageReference ".." */;
+			productName = PolylensCore;
+		};
+		AA0005000000000000000006 /* PolylensExtensionCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0004000000000000000001 /* XCLocalSwiftPackageReference ".." */;
+			productName = PolylensExtensionCore;
+		};
+		AA0005000000000000000007 /* PolylensCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0004000000000000000001 /* XCLocalSwiftPackageReference ".." */;
+			productName = PolylensCore;
+		};
+		AA0005000000000000000008 /* PolylensExtensionCore */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = AA0004000000000000000001 /* XCLocalSwiftPackageReference ".." */;
+			productName = PolylensExtensionCore;
+		};
+/* End XCSwiftPackageProductDependency section */
+	};
+	rootObject = E22008712FA7887E00DCE940 /* Project object */;
+}

@@ -1,0 +1,11 @@
+{
+  "extension_name": {
+    "message": "Polylens"
+  },
+  "extension_description": {
+    "message": "Translate web pages in place with your own OpenAI, Google, or Groq API key."
+  },
+  "command_translate": {
+    "message": "Translate visible page"
+  }
+}

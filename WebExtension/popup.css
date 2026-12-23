@@ -1,0 +1,693 @@
+:root {
+  color-scheme: light dark;
+
+  --system-blue: #007AFF;
+  /* The app's brand blue; white text on it clears 4.5:1 (system blue doesn't). */
+  --action-blue: #1D4ED8;
+  --system-green: #30D158;
+  --system-orange: #FF9F0A;
+  --system-red: #C92332;
+  --ink: #1D1D1F;
+  --secondary: rgba(60, 60, 67, 0.72);
+  --tertiary: rgba(60, 60, 67, 0.4);
+  --hairline: rgba(60, 60, 67, 0.14);
+  --hairline-strong: rgba(60, 60, 67, 0.24);
+  --fill: rgba(120, 120, 128, 0.12);
+  --fill-strong: rgba(120, 120, 128, 0.18);
+  --surface: rgba(255, 255, 255, 0.68);
+  --surface-strong: rgba(255, 255, 255, 0.86);
+  --page: #F5F5F7;
+  --shadow-popover: 0 28px 80px -38px rgba(0, 0, 0, 0.48), 0 14px 34px -26px rgba(0, 0, 0, 0.3);
+  --shadow-glass: inset 0 1px 0 rgba(255, 255, 255, 0.72), inset 0 -1px 0 rgba(255, 255, 255, 0.18), 0 0 0 0.5px rgba(255, 255, 255, 0.44), 0 0 0 1px rgba(60, 60, 67, 0.08);
+  --radius-popover: 24px;
+  --radius-panel: 18px;
+  --radius-control: 14px;
+
+  font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", system-ui, sans-serif;
+  font-size: 14px;
+  line-height: 1.35;
+  -webkit-font-smoothing: antialiased;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html {
+  width: 100%;
+  min-height: 100%;
+  background: transparent;
+}
+
+body {
+  margin: 0;
+  width: 360px;
+  min-width: 320px;
+  max-width: 100vw;
+  color: var(--ink);
+  background: transparent;
+}
+
+button,
+select {
+  font: inherit;
+  letter-spacing: 0;
+}
+
+button {
+  appearance: none;
+  -webkit-appearance: none;
+  border: 0;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+button[hidden],
+[hidden] {
+  display: none !important;
+}
+
+.popover {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  width: 360px;
+  max-width: 100vw;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  border-radius: var(--radius-popover);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.58)),
+    var(--surface);
+  -webkit-backdrop-filter: blur(34px) saturate(1.7);
+  backdrop-filter: blur(34px) saturate(1.7);
+  box-shadow: var(--shadow-popover), var(--shadow-glass);
+}
+
+.command {
+  padding: 12px;
+}
+
+.toolbar,
+.primary,
+.icon-button,
+.segment,
+.value-card,
+.bottom-bar,
+.build-panel {
+  -webkit-backdrop-filter: blur(22px) saturate(1.5);
+  backdrop-filter: blur(22px) saturate(1.5);
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 46px;
+  padding: 6px;
+  border: 1px solid rgba(60, 60, 67, 0.1);
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.43);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.56);
+}
+
+.title {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding-left: 5px;
+  color: var(--ink);
+  font-weight: 760;
+}
+
+.title span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.app-icon {
+  flex: 0 0 auto;
+  width: 32px;
+  height: 32px;
+  border-radius: 9px;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.16);
+}
+
+.icon-button {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border-radius: 999px;
+  color: var(--ink);
+  background: rgba(120, 120, 128, 0.13);
+  transition: background-color 120ms ease, transform 120ms ease, opacity 120ms ease;
+}
+
+/* Touch screens keep :hover on after a tap. */
+@media (hover: hover) {
+  .icon-button:not(:disabled):hover,
+  .segment:not(:disabled):hover,
+  .value-card.selectable:hover {
+    background: rgba(120, 120, 128, 0.18);
+  }
+}
+
+.icon-button:not(:disabled):active,
+.segment:not(:disabled):active,
+.primary:not(:disabled):active {
+  transform: translateY(0.5px);
+}
+
+.chrome-icon {
+  display: inline-grid;
+  place-items: center;
+  flex: 0 0 auto;
+}
+
+.chrome-icon svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+  fill: none;
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-width: 2;
+}
+
+.build-panel {
+  display: grid;
+  gap: 4px;
+  margin-top: -4px;
+  padding: 9px 11px;
+  border: 1px solid rgba(60, 60, 67, 0.1);
+  border-radius: 16px;
+  background: rgba(120, 120, 128, 0.1);
+  color: var(--secondary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+}
+
+.build-details {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.build-dev-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.build-dev-row button {
+  min-height: 24px;
+  padding: 2px 10px;
+  border: 1px solid rgba(60, 60, 67, 0.16);
+  border-radius: 10px;
+  background: rgba(120, 120, 128, 0.14);
+  color: inherit;
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+@media (prefers-color-scheme: dark) {
+  .build-dev-row button {
+    border-color: rgba(235, 235, 245, 0.14);
+    background: rgba(120, 120, 128, 0.22);
+  }
+}
+
+.build-sep {
+  opacity: 0.5;
+}
+
+.status-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 999px;
+  background: currentColor;
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 16%, transparent);
+}
+
+.segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 3px;
+  padding: 3px;
+  border-radius: 14px;
+  background: rgba(120, 120, 128, 0.13);
+}
+
+.segment {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+  min-height: 34px;
+  padding: 0 10px;
+  border-radius: 11px;
+  color: var(--secondary);
+  background: transparent;
+  font-size: 13px;
+  font-weight: 650;
+  transition: background-color 120ms ease, color 120ms ease, transform 120ms ease;
+}
+
+.segment.selected {
+  color: var(--ink);
+  background: rgba(255, 255, 255, 0.78);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.78);
+}
+
+.segmented.locked {
+  opacity: 0.62;
+  pointer-events: none;
+}
+
+.primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 50px;
+  padding: 0 16px;
+  border-radius: 16px;
+  color: white;
+  background: var(--action-blue);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24), 0 2px 8px rgba(29, 78, 216, 0.24);
+  font-size: 15px;
+  font-weight: 760;
+  letter-spacing: 0;
+  transition: background-color 120ms ease, box-shadow 120ms ease, opacity 160ms ease, transform 120ms ease;
+}
+
+.primary.restore {
+  color: var(--ink);
+  background: rgba(120, 120, 128, 0.16);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.48), 0 0 0 1px rgba(60, 60, 67, 0.08);
+}
+
+.compact-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.value-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 58px;
+  min-width: 0;
+  padding: 10px 11px;
+  border: 1px solid rgba(60, 60, 67, 0.1);
+  border-radius: var(--radius-control);
+  background: rgba(255, 255, 255, 0.42);
+  transition: background-color 120ms ease, box-shadow 120ms ease, border-color 120ms ease;
+}
+
+.value-card.error {
+  border-color: color-mix(in srgb, var(--system-red) 48%, transparent);
+  background: color-mix(in srgb, var(--system-red) 7%, rgba(255, 255, 255, 0.42));
+}
+
+.value-card:focus-within {
+  border-color: color-mix(in srgb, var(--system-blue) 54%, transparent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--system-blue) 16%, transparent);
+}
+
+.value-card.locked {
+  opacity: 0.62;
+  pointer-events: none;
+}
+
+.value-card-body {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+
+.label {
+  color: var(--secondary);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.value,
+.subvalue {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.value {
+  color: var(--ink);
+  font-weight: 720;
+}
+
+.subvalue {
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.chevron {
+  width: 7px;
+  height: 7px;
+  border-top: 1.8px solid currentColor;
+  border-right: 1.8px solid currentColor;
+  color: var(--tertiary);
+  transform: rotate(45deg);
+}
+
+.value-card select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  min-height: 44px;
+  border: 0;
+  border-radius: inherit;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.value-card select:disabled {
+  cursor: not-allowed;
+}
+
+.locked-hint {
+  margin: -4px 4px 0;
+  color: var(--secondary);
+  font-size: 12px;
+}
+
+.locked-hint a {
+  color: inherit;
+}
+
+.bottom-bar {
+  display: grid;
+  gap: 8px;
+  padding: 10px 11px;
+  border-radius: 16px;
+  background: rgba(120, 120, 128, 0.1);
+}
+
+.token-line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+}
+
+.token-line span {
+  color: var(--secondary);
+  font-size: 11px;
+}
+
+.token-line b {
+  overflow: hidden;
+  color: var(--ink);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.meter {
+  overflow: hidden;
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(120, 120, 128, 0.18);
+}
+
+.meter span {
+  display: block;
+  width: var(--progress);
+  min-width: 0;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--system-blue);
+  transition: width 180ms ease, background-color 180ms ease;
+}
+
+body.translation-active .meter span {
+  background: var(--system-green);
+}
+
+.error-message {
+  margin: 0;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--system-red) 44%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--system-red) 8%, transparent);
+  color: color-mix(in srgb, var(--system-red) 88%, CanvasText);
+  font-size: 12px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.stale-banner {
+  display: grid;
+  gap: 2px;
+  padding: 9px 10px;
+  border: 1px solid color-mix(in srgb, var(--system-orange) 55%, transparent);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--system-orange) 16%, transparent);
+  color: color-mix(in srgb, #92400E 80%, CanvasText 20%);
+  font-size: 11.5px;
+  line-height: 1.35;
+}
+
+.stale-banner strong {
+  font-size: 12px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ink: #F5F5F7;
+    --secondary: rgba(235, 235, 245, 0.68);
+    --tertiary: rgba(235, 235, 245, 0.36);
+    --hairline: rgba(235, 235, 245, 0.14);
+    --hairline-strong: rgba(235, 235, 245, 0.22);
+    --fill: rgba(120, 120, 128, 0.26);
+    --fill-strong: rgba(120, 120, 128, 0.34);
+    --surface: rgba(28, 28, 30, 0.7);
+    --surface-strong: rgba(44, 44, 46, 0.82);
+    --page: #17181D;
+    --shadow-glass: inset 0 1px 0 rgba(255, 255, 255, 0.16), inset 0 -1px 0 rgba(255, 255, 255, 0.06), 0 0 0 0.5px rgba(255, 255, 255, 0.12), 0 0 0 1px rgba(0, 0, 0, 0.2);
+  }
+
+  .popover {
+    border-color: rgba(235, 235, 245, 0.12);
+    background:
+      linear-gradient(180deg, rgba(58, 58, 60, 0.76), rgba(28, 28, 30, 0.6)),
+      var(--surface);
+  }
+
+  .toolbar,
+  .value-card,
+  .bottom-bar,
+  .build-panel {
+    border-color: rgba(235, 235, 245, 0.1);
+    background: rgba(44, 44, 46, 0.42);
+  }
+
+  .icon-button,
+  .primary.restore,
+  .segment.selected {
+    background: rgba(120, 120, 128, 0.24);
+  }
+
+  .stale-banner {
+    color: color-mix(in srgb, #FBBF24 70%, CanvasText 30%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button,
+  .segment,
+  .value-card,
+  .meter span {
+    transition: none;
+  }
+}
+
+body.ios-popup {
+  width: 100%;
+  max-width: 480px;
+  min-width: 320px;
+  min-height: 100vh;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.82), rgba(255, 255, 255, 0.58)),
+    var(--surface);
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+body.ios-popup .popover {
+  align-content: start;
+  grid-auto-rows: max-content;
+  width: 100%;
+  max-width: none;
+  max-height: 100vh;
+  gap: 10px;
+  border-color: transparent;
+  background: transparent;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  box-shadow: none;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 10px 12px 12px;
+  border-radius: 28px;
+  -webkit-overflow-scrolling: touch;
+}
+
+/* Safari's sheet already carries a "Polylens" title bar, so ours would repeat
+   it. Only the info button remains, below the controls. */
+body.ios-popup .title {
+  display: none;
+}
+
+body.ios-popup .toolbar {
+  order: 1;
+  justify-content: center;
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+body.ios-popup .build-panel {
+  order: 2;
+  margin-top: 0;
+}
+
+body.ios-popup .icon-button {
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  color: var(--secondary);
+}
+
+body.ios-popup .primary {
+  min-height: 48px;
+  border-radius: 15px;
+  font-size: 16px;
+}
+
+body.ios-popup .segment {
+  min-height: 36px;
+  font-size: 15px;
+}
+
+body.ios-popup .compact-grid {
+  grid-template-columns: 1fr;
+  gap: 7px;
+}
+
+body.ios-popup .value-card {
+  min-height: 54px;
+  padding: 9px 12px;
+}
+
+body.ios-popup .value-card-body {
+  gap: 2px;
+}
+
+body.ios-popup .bottom-bar {
+  gap: 6px;
+  padding: 8px 10px;
+  border-radius: 14px;
+}
+
+body.ios-popup .locked-hint {
+  margin-top: 0;
+}
+
+body.ios-popup .label,
+body.ios-popup .subvalue,
+body.ios-popup .token-line span,
+body.ios-popup .token-line b {
+  font-size: 12px;
+}
+
+body.ios-popup .meter {
+  height: 4px;
+}
+
+@supports (height: 100dvh) {
+  body.ios-popup {
+    min-height: 100dvh;
+  }
+
+  body.ios-popup .popover {
+    max-height: 100dvh;
+  }
+}
+
+/* iPad: the popup is a popover sized from the document's intrinsic
+   dimensions, exactly like macOS — so keep the fixed-width, natural-height
+   card and only bump controls to touch size. Never use viewport-relative
+   heights here: the popover opens small and 100vh/100dvh would lock the
+   document to that size instead of letting it grow. */
+body.ipad-popup,
+body.ipad-popup .popover {
+  width: 380px;
+}
+
+body.ipad-popup .icon-button {
+  width: 38px;
+  height: 38px;
+}
+
+body.ipad-popup .segment {
+  min-height: 40px;
+}
+
+body.ipad-popup .primary {
+  min-height: 52px;
+  font-size: 16px;
+}
+
+body.ipad-popup .value-card {
+  min-height: 60px;
+}
+
+body.ipad-popup .value-card select {
+  min-height: 48px;
+}
+
+@media (prefers-color-scheme: dark) {
+  body.ios-popup {
+    background:
+      linear-gradient(180deg, rgba(58, 58, 60, 0.76), rgba(28, 28, 30, 0.6)),
+      var(--surface);
+  }
+}

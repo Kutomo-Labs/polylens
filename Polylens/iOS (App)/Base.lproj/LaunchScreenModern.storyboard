@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<document type="com.apple.InterfaceBuilder3.CocoaTouch.Storyboard.XIB" version="3.0" toolsVersion="19085" targetRuntime="iOS.CocoaTouch" propertyAccessControl="none" useAutolayout="YES" launchScreen="YES" useTraitCollections="YES" useSafeAreas="YES" colorMatched="YES" initialViewController="01J-lp-oVM">
+    <dependencies>
+        <plugIn identifier="com.apple.InterfaceBuilder.IBCocoaTouchPlugin" version="19082"/>
+        <capability name="Image references" minToolsVersion="12.0"/>
+        <capability name="Safe area layout guides" minToolsVersion="9.0"/>
+        <capability name="documents saved in the Xcode 8 format" minToolsVersion="8.0"/>
+    </dependencies>
+    <scenes>
+        <!--View Controller-->
+        <scene sceneID="EHf-IW-A2E">
+            <objects>
+                <viewController id="01J-lp-oVM" sceneMemberID="viewController">
+                    <view key="view" contentMode="scaleToFill" id="Ze5-6b-2t3">
+                        <rect key="frame" x="0.0" y="0.0" width="414" height="896"/>
+                        <autoresizingMask key="autoresizingMask" widthSizable="YES" heightSizable="YES"/>
+                        <subviews>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFill" translatesAutoresizingMaskIntoConstraints="NO" id="Bg1-im-001">
+                                <rect key="frame" x="0.0" y="0.0" width="414" height="896"/>
+                                <imageReference key="image" image="LaunchBackground"/>
+                            </imageView>
+                            <imageView clipsSubviews="YES" userInteractionEnabled="NO" contentMode="scaleAspectFit" horizontalHuggingPriority="251" verticalHuggingPriority="251" translatesAutoresizingMaskIntoConstraints="NO" id="6HG-Um-bch">
+                                <rect key="frame" x="47" y="336" width="320" height="85"/>
+                                <imageReference key="image" image="LaunchMark"/>
+                            </imageView>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="Polylens" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" translatesAutoresizingMaskIntoConstraints="NO" id="NZJ-N5-B2V">
+                                <rect key="frame" x="20" y="445" width="374" height="36"/>
+                                <fontDescription key="fontDescription" type="system" weight="semibold" pointSize="30"/>
+                                <color key="textColor" name="LaunchTextColor"/>
+                                <nil key="highlightedColor"/>
+                            </label>
+                            <label opaque="NO" userInteractionEnabled="NO" contentMode="left" text="Translate the web in Safari" textAlignment="center" lineBreakMode="tailTruncation" baselineAdjustment="alignBaselines" translatesAutoresizingMaskIntoConstraints="NO" id="Tag-lb-001">
+                                <rect key="frame" x="20" y="489" width="374" height="20"/>
+                                <fontDescription key="fontDescription" type="system" pointSize="16"/>
+                                <color key="textColor" systemColor="secondaryLabelColor"/>
+                                <nil key="highlightedColor"/>
+                            </label>
+                        </subviews>
+                        <viewLayoutGuide key="safeArea" id="6Tk-OE-BBY"/>
+                        <color key="backgroundColor" systemColor="systemBackgroundColor"/>
+                        <constraints>
+                            <constraint firstItem="Bg1-im-001" firstAttribute="leading" secondItem="Ze5-6b-2t3" secondAttribute="leading" id="bg1-le-001"/>
+                            <constraint firstAttribute="trailing" secondItem="Bg1-im-001" secondAttribute="trailing" id="bg1-tr-001"/>
+                            <constraint firstItem="Bg1-im-001" firstAttribute="top" secondItem="Ze5-6b-2t3" secondAttribute="top" id="bg1-tp-001"/>
+                            <constraint firstAttribute="bottom" secondItem="Bg1-im-001" secondAttribute="bottom" id="bg1-bo-001"/>
+                            <constraint firstItem="6HG-Um-bch" firstAttribute="centerX" secondItem="Ze5-6b-2t3" secondAttribute="centerX" id="13b-T7-ZkT"/>
+                            <constraint firstItem="6HG-Um-bch" firstAttribute="centerY" secondItem="Ze5-6b-2t3" secondAttribute="centerY" constant="-70" id="5wY-VV-s1j"/>
+                            <constraint firstItem="6HG-Um-bch" firstAttribute="height" constant="85" id="nhv-hG-DUb"/>
+                            <constraint firstItem="6HG-Um-bch" firstAttribute="width" constant="320" id="uEc-nP-uBb"/>
+                            <constraint firstItem="NZJ-N5-B2V" firstAttribute="leading" secondItem="Ze5-6b-2t3" secondAttribute="leading" constant="20" id="7ea-m4-rac"/>
+                            <constraint firstItem="NZJ-N5-B2V" firstAttribute="top" secondItem="6HG-Um-bch" secondAttribute="bottom" constant="24" id="FKK-fK-ig1"/>
+                            <constraint firstAttribute="trailing" secondItem="NZJ-N5-B2V" secondAttribute="trailing" constant="20" id="MZs-vc-Td1"/>
+                            <constraint firstItem="Tag-lb-001" firstAttribute="leading" secondItem="Ze5-6b-2t3" secondAttribute="leading" constant="20" id="tag-le-001"/>
+                            <constraint firstAttribute="trailing" secondItem="Tag-lb-001" secondAttribute="trailing" constant="20" id="tag-tr-001"/>
+                            <constraint firstItem="Tag-lb-001" firstAttribute="top" secondItem="NZJ-N5-B2V" secondAttribute="bottom" constant="8" id="tag-tp-001"/>
+                        </constraints>
+                    </view>
+                </viewController>
+                <placeholder placeholderIdentifier="IBFirstResponder" id="iYj-Kq-Ea1" userLabel="First Responder" sceneMemberID="firstResponder"/>
+            </objects>
+            <point key="canvasLocation" x="53" y="375"/>
+        </scene>
+    </scenes>
+    <resources>
+        <image name="LaunchBackground" width="440" height="956"/>
+        <image name="LaunchMark" width="280" height="74"/>
+        <namedColor name="LaunchTextColor">
+            <color red="0.114" green="0.306" blue="0.847" alpha="1" colorSpace="custom" customColorSpace="sRGB"/>
+        </namedColor>
+        <systemColor name="secondaryLabelColor">
+            <color red="0.23529411759999999" green="0.23529411759999999" blue="0.26274509800000001" alpha="0.6" colorSpace="custom" customColorSpace="sRGB"/>
+        </systemColor>
+        <systemColor name="systemBackgroundColor">
+            <color white="1" alpha="1" colorSpace="custom" customColorSpace="genericGamma22GrayColorSpace"/>
+        </systemColor>
+    </resources>
+</document>

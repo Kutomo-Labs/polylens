@@ -1,0 +1,7 @@
+{
+  "private": true,
+  "scripts": {
+    "check:webextension": "node --check WebExtension/background.js && node --check WebExtension/content.js && node --check WebExtension/popup.js",
+    "test:webextension": "node --test Tests/WebExtensionTests/*.test.js"
+  }
+}
