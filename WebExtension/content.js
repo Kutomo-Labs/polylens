@@ -1457,12 +1457,12 @@
 
   function cancelTranslation() {
     translationCancelled = true;
-    waitingStart = null;
     enabled = false;
     paused = true;
     showingOriginals = false;
     rerunAfterTranslation = false;
     clearTimeout(scrollTimer);
+    waitingStart = null;
     restoreTranslatedNodes();
     resetSession();
     clearTranslationVisuals();
@@ -2447,13 +2447,13 @@
 
   function restoreOriginals() {
     translationCancelled = true;
-    waitingStart = null;
     showingOriginals = false;
     rerunAfterTranslation = false;
     restoreTranslatedNodes();
     enabled = false;
     paused = false;
     clearTimeout(scrollTimer);
+    waitingStart = null;
     resetSession();
     clearTranslationVisuals();
     hideIndicator();
