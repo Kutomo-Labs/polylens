@@ -59,6 +59,8 @@
   // How often a text is sent in all if successful answers keep leaving it out or
   // empty. After that it stays in its own language.
   const MAX_UNANSWERED_REQUESTS = 3;
+  // How the native clients report an answer with nothing usable in it.
+  const NOTHING_USABLE_CODES = new Set(["malformedStructuredOutput", "invalidResponse"]);
   const INDICATOR_COLLAPSE_MS = 3000;
   // Longer when the user opened the bar: they need time to pick a control.
   const INDICATOR_REOPENED_COLLAPSE_MS = 8000;
@@ -2256,6 +2258,15 @@
       }
 
       if (!response?.ok) {
+        // The model already left out all of these texts beside others, so asking
+        // for them alone fails like this. That is no reason to stop the page.
+        if (NOTHING_USABLE_CODES.has(response?.error?.code) &&
+            chunk.every((segment) => unansweredRequests.has(segment.cacheKey))) {
+          countUnanswered(chunk);
+          chunksDone += 1;
+          showFilamentProgress(chunksDone, chunksTotal);
+          return;
+        }
         const error = new Error(response?.error?.message || "Translation failed.");
         error.code = response?.error?.code;
         throw error;
@@ -2282,11 +2293,7 @@
 
       // Go by what the provider returned, not by what can still be applied.
       const answeredIds = new Set((response.translations || []).filter(({ text }) => text).map(({ id }) => id));
-      for (const segment of chunk) {
-        if (!answeredIds.has(segment.id)) {
-          unansweredRequests.set(segment.cacheKey, (unansweredRequests.get(segment.cacheKey) || 0) + 1);
-        }
-      }
+      countUnanswered(chunk.filter(({ id }) => !answeredIds.has(id)));
 
       const persistEntries = {};
       for (const translation of response.translations || []) {
@@ -2398,6 +2405,12 @@
         rerunAfterTranslation = false;
         scheduleScrollTranslation();
       }
+    }
+  }
+
+  function countUnanswered(segments) {
+    for (const segment of segments) {
+      unansweredRequests.set(segment.cacheKey, (unansweredRequests.get(segment.cacheKey) || 0) + 1);
     }
   }
 

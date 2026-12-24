@@ -687,6 +687,102 @@ test("the follow-up pass on a static page counts as asking", async (t) => {
   assert.equal(timesAsked(page, "Odd"), 3);
 });
 
+for (const code of ["malformedStructuredOutput", "invalidResponse"]) {
+  test(`a dropped text that fails alone with ${code} doesn't stop the page`, async (t) => {
+    const page = loadPage(t, {
+      translate(message) {
+        const answer = withoutOdd("dropped")(message);
+        return answer.ok ? answer : failure(code);
+      }
+    });
+    page.addText("Odd");
+    page.addText("Neighbour");
+    await page.translate();
+    await page.wait();
+    assert.equal(page.requests.length, 2, "the follow-up asked for it alone");
+    assert.equal(page.status(), "Translation active");
+    assert.equal((await page.state()).failed, false);
+
+    for (let i = 0; i < 12; i += 1) await page.scroll();
+    assert.equal(timesAsked(page, "Odd"), 3);
+
+    page.addText("Added later");
+    await page.wait();
+    assert.equal(timesAsked(page, "Added later"), 1);
+    assert.equal(page.requests.length, 4);
+    assert.equal(page.status(), "Translation active");
+  });
+}
+
+for (const [name, text, code] of [
+  ["a first request without anything usable", "", "malformedStructuredOutput"],
+  ["a dropped text beside a new one", "New", "malformedStructuredOutput"],
+  ["a dropped text that is truncated", "", "responseTruncated"]
+]) {
+  test(`${name} still stops the page`, async (t) => {
+    const first = name.startsWith("a first");
+    const page = loadPage(t, {
+      translate: (m, n) => (n === 1 && !first ? withoutOdd("dropped")(m) : failure(code))
+    });
+    page.addText("Odd");
+    if (!first) page.addText("Neighbour");
+    await page.translate();
+    if (text) page.addText(text);
+    await page.wait();
+    const sent = page.requests.length;
+    assert.equal(sent, first ? 1 : 2);
+    assert.match(page.status(), new RegExp(`${code} happened`));
+    page.addText("Added later");
+    await page.wait(600_000);
+    assert.equal(page.requests.length, sent);
+  });
+}
+
+test("a dropped text that fails alone doesn't restore the short backoff", async (t) => {
+  const page = loadPage(t, {
+    translate: (m, n) => (n === 2 || n === 4 ? failure("networkFailure") : withoutOdd("dropped")(m))
+  });
+  page.addText("Odd");
+  page.addText("Neighbour");
+  await page.translate();
+  await page.wait();
+  assert.equal(page.requests.length, 2);
+  await page.scroll();
+  await page.wait(5_000);
+  assert.equal(page.requests.length, 3, "failed alone, after the first backoff");
+  assert.equal(page.status(), "Translation active");
+  await page.scroll();
+  assert.equal(page.requests.length, 4);
+  await page.scroll();
+  await page.wait(20_000);
+  assert.equal(page.requests.length, 4, "the second network failure waits longer");
+  await page.wait(15_000);
+  assert.equal(page.requests.length, 5);
+});
+
+test("another failing request in the pass still decides", async (t) => {
+  // Five odd texts fill the first chunk, so they are always asked for together.
+  const page = loadPage(t, {
+    translate(message) {
+      if (message.segments.some(({ text }) => text === "New")) return failure("invalidAPIKey");
+      if (!message.segments[0].text.startsWith("Odd")) return ok(message);
+      const answer = ok(message);
+      answer.translations.forEach((item) => (item.text = ""));
+      return page.requests.length <= 2 ? answer : failure("malformedStructuredOutput");
+    }
+  });
+  for (let i = 0; i < 5; i += 1) page.addText(`Odd ${i}`);
+  page.addText("Neighbour");
+  await page.translate();
+  page.addText("New");
+  await page.wait();
+  assert.equal(page.requests.length, 4);
+  assert.match(page.status(), /invalidAPIKey happened/);
+  await page.wait(600_000);
+  await page.scroll();
+  assert.equal(page.requests.length, 4);
+});
+
 for (const [name, act, asked] of [
   ["a start", (page) => page.translate(), 6],
   ["Resume", async (page) => {
