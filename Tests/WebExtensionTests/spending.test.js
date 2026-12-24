@@ -163,7 +163,8 @@ function loadPage(t, { translate = ok, lang = "" } = {}) {
     requests,
     indicator: () => html.childNodes.find((node) => node.id === "__polylensTranslationIndicator"),
     status: () => page.indicator().shadowRoot.querySelector(".text").textContent,
-    state: () => onMessage({ type: "getTranslationState" }),
+    send: (type) => onMessage({ type }),
+    state: () => page.send("getTranslationState"),
     usageSent: () => requests.map((request) => request.cumulativeUsage.totalTokens),
     async translate(type = "translateVisiblePage") {
       const result = onMessage({
@@ -292,7 +293,7 @@ test("a transient failure gets two backed-off automatic retries, then waits for 
   assert.equal(page.requests.length, 4, "the user can still retry");
 });
 
-test("progress restores the automatic retries", async (t) => {
+test("progress restores the short backoff", async (t) => {
   const outcomes = ["fail", "fail", "ok", "fail", "fail", "fail"];
   const page = loadPage(t, {
     translate: (message, n) => (outcomes[n - 1] === "ok" ? ok(message) : failure("networkFailure"))
@@ -305,6 +306,54 @@ test("progress restores the automatic retries", async (t) => {
   }
   assert.equal(page.requests.length, outcomes.length);
 });
+
+// Every odd request fails, every even one succeeds without reporting usage, so
+// neither the consecutive count nor the token limit ever stops the page.
+const alternating = (message, n) =>
+  n % 2 ? failure("networkFailure") : { ...ok(message), usage: undefined };
+async function keepReading(page, rounds = 60) {
+  for (let i = 0; i < rounds; i += 1) {
+    // One paragraph at a time, so every pass is one request.
+    if (!(await page.state()).failed) page.addText(`More text ${i} after ${page.requests.length}`);
+    page.document.emit("scroll");
+    await page.wait(60_000);
+  }
+}
+
+test("progress doesn't refill the budget of ten failed passes, the user does", async (t) => {
+  const page = loadPage(t, { translate: alternating });
+  page.addText("Some text");
+  await page.translate();
+  await keepReading(page);
+  assert.equal(page.requests.length, 19, "stopped at the tenth failure");
+  assert.match(page.status(), /networkFailure happened/);
+  assert.equal((await page.state()).failed, true);
+
+  await page.clickBar(false);
+  assert.equal(page.requests.length, 19);
+  await page.clickBar(true);
+  await keepReading(page);
+  assert.equal(page.requests.length, 39, "Retry grants ten more");
+
+  await page.translate();
+  await keepReading(page);
+  assert.equal(page.requests.length, 59, "and so does a new start");
+});
+
+for (const byUser of [true, false]) {
+  test(`a URL change by the ${byUser ? "user refills" : "page doesn't refill"} the failure budget`, async (t) => {
+    const page = loadPage(t, { translate: alternating });
+    page.addText("Some text");
+    await page.translate();
+    await keepReading(page, 17);
+    assert.equal(page.requests.length, 18, "nine failures so far");
+
+    if (byUser) page.userClick();
+    page.location.href = "https://example.test/next";
+    await keepReading(page);
+    assert.equal(page.requests.length, byUser ? 37 : 19);
+  });
+}
 
 test("a scroll already waiting when the pass fails doesn't slip past the stop", async (t) => {
   let answer;
@@ -385,6 +434,111 @@ for (const type of ["translateVisiblePage", "startTranslateVisiblePage", "resume
     assert.equal(page.requests.length, 2);
   });
 }
+
+test("automatic passes stand down while a start waits for its frames", async (t) => {
+  const page = loadPage(t, { translate: () => failure("invalidAPIKey") });
+  page.addText("Some text");
+  page.holdFrames = true;
+  page.translate();
+  await page.scroll();
+  await page.scroll();
+  assert.equal(page.requests.length, 0);
+  await page.runFrames();
+  await page.scroll();
+  assert.equal(page.requests.length, 1, "one start, one request");
+  assert.match(page.status(), /invalidAPIKey happened/);
+});
+
+test("two starts in a row cause one pass", async (t) => {
+  const page = loadPage(t, { translate: () => failure("invalidAPIKey") });
+  page.addText("Some text");
+  page.holdFrames = true;
+  page.translate();
+  page.translate();
+  await page.runFrames();
+  await page.scroll();
+  assert.equal(page.requests.length, 1);
+});
+
+for (const name of ["Restore", "Stop"]) {
+  test(`${name} drops a start that is still waiting`, async (t) => {
+    const page = loadPage(t);
+    page.addText("Some text");
+    await page.translate();
+    page.addText("More text");
+    page.holdFrames = true;
+    const undo = async () => {
+      if (name === "Restore") await page.send("restoreOriginals");
+      else page.indicator().shadowRoot.querySelector(".cancel").emit("click", { isTrusted: true });
+    };
+    page.translate();
+    await undo();
+    await page.runFrames();
+    await page.scroll();
+    assert.equal(page.requests.length, 1);
+    assert.equal((await page.state()).enabled, false);
+
+    // Undone and started again before the first start's frames run.
+    page.translate();
+    await undo();
+    page.translate();
+    await page.runFrames();
+    assert.equal(page.requests.length, 2);
+    page.addText("Even more text");
+    await page.wait();
+    assert.equal(page.requests.length, 3, "automatic passes run again");
+  });
+}
+
+test("a start waits out a page that stays hidden, then runs once", async (t) => {
+  const page = loadPage(t, { translate: () => failure("invalidAPIKey") });
+  page.addText("Some text");
+  page.holdFrames = true;
+  page.translate();
+  page.document.hidden = true;
+  page.document.emit("visibilitychange");
+  page.addText("More text");
+  await page.wait(3_600_000);
+  page.document.hidden = false;
+  page.document.emit("visibilitychange");
+  await page.runFrames();
+  await page.scroll();
+  assert.equal(page.requests.length, 1);
+});
+
+test("Resume runs at once and replaces a waiting start", async (t) => {
+  const page = loadPage(t);
+  page.addText("Some text");
+  await page.translate();
+  page.addText("More text");
+  page.holdFrames = true;
+  page.translate();
+  await settle();
+  await page.clickBar(true); // pause
+  await page.clickBar(true); // resume
+  assert.equal(page.requests.length, 2);
+  await page.runFrames();
+  page.addText("Even more text");
+  await page.wait();
+  assert.equal(page.requests.length, 3);
+});
+
+test("a start that joins a failing pass shows the error and sends nothing more", async (t) => {
+  const answers = [];
+  const page = loadPage(t, { translate: () => new Promise((resolve) => answers.push(resolve)) });
+  page.addText("Some text");
+  page.translate();
+  await settle();
+  page.translate();
+  await settle();
+  answers.shift()(failure("invalidAPIKey"));
+  await settle();
+  await page.scroll();
+  await page.wait(600_000);
+  assert.equal(page.requests.length, 1);
+  assert.match(page.status(), /invalidAPIKey happened/);
+  assert.equal((await page.state()).failed, true);
+});
 
 test("a chunk that succeeds beside a failing one doesn't refill the retries", async (t) => {
   const page = loadPage(t, {

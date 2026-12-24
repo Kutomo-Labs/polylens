@@ -52,6 +52,10 @@
   // One entry per automatic retry in a row, in case the page or a scroll asks
   // for one. After the last, the user has to retry.
   const AUTO_RETRY_BACKOFF_MS = [5_000, 30_000];
+  // Failed passes allowed in all until the user acts or moves to another page.
+  // Successful passes don't refill it, or a page alternating the two could go on
+  // forever. Enough for a long read on a poor connection.
+  const FAILED_PASS_BUDGET = 10;
   const INDICATOR_COLLAPSE_MS = 3000;
   // Longer when the user opened the bar: they need time to pick a control.
   const INDICATOR_REOPENED_COLLAPSE_MS = 8000;
@@ -123,7 +127,11 @@
   // Failed passes in a row, and when the next automatic pass may run. Infinity
   // means not until the user retries.
   let failedPasses = 0;
+  let failedPassesLeft = FAILED_PASS_BUDGET;
   let nextAutoPassAt = 0;
+  // The user's start that is waiting for its animation frames, or null. It covers
+  // the whole page, so automatic passes stand down for it.
+  let waitingStart = null;
   let limitReached = false;
   let translationCancelled = false;
   let showingOriginals = false;
@@ -221,6 +229,7 @@
     sessionURL = pageURL();
     sessionUsage = emptyUsage();
     userInputSinceAllowance = false;
+    failedPassesLeft = FAILED_PASS_BUDGET;
     limitReached = false;
     lastPassFailed = false;
     dismissedMessage = null;
@@ -1448,6 +1457,7 @@
 
   function cancelTranslation() {
     translationCancelled = true;
+    waitingStart = null;
     enabled = false;
     paused = true;
     showingOriginals = false;
@@ -2133,7 +2143,7 @@
   }
 
   async function translateVisible() {
-    if (!enabled || paused || translationCancelled) {
+    if (!enabled || paused || translationCancelled || waitingStart) {
       return { translatedCount: 0 };
     }
     if (pageIsHidden()) {
@@ -2376,14 +2386,19 @@
 
   function limitAutoPasses(error) {
     clearTimeout(scrollTimer);
-    const backoff = TRANSIENT_ERROR_CODES.has(error?.code) ? AUTO_RETRY_BACKOFF_MS[failedPasses] : undefined;
+    failedPassesLeft -= 1;
+    const mayRetry = TRANSIENT_ERROR_CODES.has(error?.code) && failedPassesLeft > 0;
+    const backoff = mayRetry ? AUTO_RETRY_BACKOFF_MS[failedPasses] : undefined;
     failedPasses += 1;
     nextAutoPassAt = backoff === undefined ? Infinity : Date.now() + backoff;
   }
 
-  // For the user's own actions only: start, resume and retry.
+  // For the user's own actions only: start, resume and retry. The pass they run
+  // right after replaces a start that is still waiting.
   function allowAutoPasses() {
+    waitingStart = null;
     failedPasses = 0;
+    failedPassesLeft = FAILED_PASS_BUDGET;
     nextAutoPassAt = 0;
   }
 
@@ -2409,10 +2424,19 @@
   // The user's own starts lift the retry stop here and not earlier: a request
   // still in flight could fail while the frames are pending and set it again.
   function translateWhenVisible({ byUser = false } = {}) {
+    const start = byUser ? {} : null;
+    if (byUser) {
+      waitingStart = start;
+    }
     return new Promise((resolve) => {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
           if (byUser) {
+            if (waitingStart !== start) {
+              // Restored, stopped, or replaced by a later action.
+              resolve({ translatedCount: 0 });
+              return;
+            }
             allowAutoPasses();
           }
           resolve(translateVisible());
@@ -2423,6 +2447,7 @@
 
   function restoreOriginals() {
     translationCancelled = true;
+    waitingStart = null;
     showingOriginals = false;
     rerunAfterTranslation = false;
     restoreTranslatedNodes();
