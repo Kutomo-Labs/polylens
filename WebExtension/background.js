@@ -140,7 +140,10 @@ async function nativeMessage(message) {
       throw new Error("The native extension did not return a response.");
     }
     if (response.error) {
-      throw new Error(response.error.message || "Translation failed.");
+      const error = new Error(response.error.message || "Translation failed.");
+      // content.js decides by code whether to retry on its own.
+      error.code = response.error.code;
+      throw error;
     }
     return response;
   } catch (error) {

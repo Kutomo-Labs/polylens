@@ -54,8 +54,8 @@ public enum TranslationRetry {
     /// `malformedStructuredOutput` is deliberately *excluded*: the model ran and
     /// was billed, so retrying doubles the token cost. With partial application a
     /// malformed result means zero usable segments came back, which tends to be a
-    /// model that won't honor the schema rather than a one-off — so we fail fast
-    /// and let the natural scroll re-translation try again later.
+    /// model that won't honor the schema rather than a one-off — so we fail fast,
+    /// and `content.js` waits for the user to retry.
     static func isTransient(_ error: PolylensError) -> Bool {
         switch error {
         case .networkFailure:

@@ -39,6 +39,28 @@
   // scroll translation requests text shortly before the user reaches it.
   const VIEWPORT_LOOKAHEAD_FACTOR = 0.5;
   const SCROLL_DEBOUNCE_MS = 450;
+  // Failed calls report no usage, although the provider may have billed them, so
+  // the token limit can't stop a page from retrying forever. Only these errors
+  // may clear up on their own; any other waits for the user to retry. The native
+  // TranslationRetry has already retried them within the request.
+  const TRANSIENT_ERROR_CODES = new Set([
+    "networkFailure",
+    "providerUnavailable",
+    "rateLimited",
+    "nativeMessagingFailed"
+  ]);
+  // One entry per automatic retry in a row, in case the page or a scroll asks
+  // for one. After the last, the user has to retry.
+  const AUTO_RETRY_BACKOFF_MS = [5_000, 30_000];
+  // Failed passes allowed in all until the user acts or moves to another page.
+  // Successful passes don't refill it, or a page alternating the two could go on
+  // forever. Enough for a long read on a poor connection.
+  const FAILED_PASS_BUDGET = 10;
+  // How often a text is sent in all if successful answers keep leaving it out or
+  // empty. After that it stays in its own language.
+  const MAX_UNANSWERED_REQUESTS = 3;
+  // How the native clients report an answer with nothing usable in it.
+  const NOTHING_USABLE_CODES = new Set(["malformedStructuredOutput", "invalidResponse"]);
   const INDICATOR_COLLAPSE_MS = 3000;
   // Longer when the user opened the bar: they need time to pick a control.
   const INDICATOR_REOPENED_COLLAPSE_MS = 8000;
@@ -84,7 +106,9 @@
   let scrollTranslationEnabled = true;
   let articleDetectionEnabled = true;
   let sessionId = createSessionId();
-  let sessionURL = location.href;
+  let sessionURL = pageURL();
+  // A trusted click or Enter since the page last got a full token allowance.
+  let userInputSinceAllowance = false;
   let sessionUsage = emptyUsage();
   let articleScopeRoot = null;
   let articleScopeResolved = false;
@@ -108,6 +132,14 @@
   // The last pass ended in an error. Kept apart from indicatorState, which any
   // later message overwrites, so the popup can offer "Try Again".
   let lastPassFailed = false;
+  // Failed passes in a row, and when the next automatic pass may run. Infinity
+  // means not until the user retries.
+  let failedPasses = 0;
+  let failedPassesLeft = FAILED_PASS_BUDGET;
+  let nextAutoPassAt = 0;
+  // The user's start that is waiting for its animation frames, or null. It covers
+  // the whole page, so automatic passes stand down for it.
+  let waitingStart = null;
   let limitReached = false;
   let translationCancelled = false;
   let showingOriginals = false;
@@ -134,6 +166,8 @@
   const translatedNodeIds = new Set();
   const pendingNodeIds = new Set();
   const translationCache = new Map();
+  // Successful requests that came back without this text, by cache key.
+  const unansweredRequests = new Map();
   let persistedCacheLoaded = false;
   let persistedCacheLoad = null;
 
@@ -195,10 +229,18 @@
     return { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
   }
 
+  // An in-page anchor is the same page; `#/` and `#!` are hash-routed apps.
+  function pageURL() {
+    return location.href.replace(/#(?![/!]).*$/, "");
+  }
+
   function resetSession() {
     sessionId = createSessionId();
-    sessionURL = location.href;
+    sessionURL = pageURL();
     sessionUsage = emptyUsage();
+    userInputSinceAllowance = false;
+    failedPassesLeft = FAILED_PASS_BUDGET;
+    unansweredRequests.clear();
     limitReached = false;
     lastPassFailed = false;
     dismissedMessage = null;
@@ -212,9 +254,18 @@
   }
 
   function resetSessionIfPageChanged() {
-    if (sessionURL !== location.href) {
-      resetSession();
+    if (sessionURL === pageURL()) {
+      return;
     }
+    if (userInputSinceAllowance) {
+      resetSession();
+      return;
+    }
+    // The page changed its URL by itself (infinite scroll, or a script after
+    // more tokens): look for the article again, but keep the usage.
+    sessionURL = pageURL();
+    articleScopeRoot = null;
+    articleScopeResolved = false;
   }
 
   function normalizeCacheText(text) {
@@ -1467,6 +1518,7 @@
     showingOriginals = false;
     rerunAfterTranslation = false;
     clearTimeout(scrollTimer);
+    waitingStart = null;
     restoreTranslatedNodes();
     resetSession();
     clearTranslationVisuals();
@@ -1538,7 +1590,9 @@
     if (limitReached) {
       limitReached = false;
       sessionUsage = emptyUsage();
+      userInputSinceAllowance = false;
     }
+    allowAutoPasses();
     showIndicator("Translation active", "done");
     translateVisible();
   }
@@ -1550,13 +1604,19 @@
     enabled = true;
     paused = false;
     rerunAfterTranslation = false;
+    allowAutoPasses();
     showIndicator("Retrying translation");
     translateVisible().catch((error) => {
       console.warn(error?.message || "Translation failed");
     });
   }
 
-  function toggleOverlayPause() {
+  function toggleOverlayPause(event) {
+    // The bar is in an open shadow root, so page scripts can click it too. Only
+    // the user may resume or retry; pressing the button by keyboard is trusted.
+    if (!event.isTrusted) {
+      return;
+    }
     if (indicatorState === "error") {
       retryTranslation();
       return;
@@ -2060,6 +2120,9 @@
             cachedCount += applySource(source, cached);
             continue;
           }
+          if (unansweredRequests.get(source.cacheKey) >= MAX_UNANSWERED_REQUESTS) {
+            continue;
+          }
           segments.push(source);
         }
       }
@@ -2100,14 +2163,14 @@
 
   // Run `run(item)` over `items` with up to `limit` workers. `shouldContinue`
   // is consulted before each new claim (pause/cancel/limit checks live there).
-  // After the first rejection no new items are claimed; the error is rethrown
-  // once the in-flight work has settled.
+  // After the first rejection no new items are claimed; the most severe error is
+  // rethrown once the in-flight work has settled.
   async function runWithConcurrency(items, limit, shouldContinue, run) {
     let nextIndex = 0;
-    let firstError = null;
+    let worstError = null;
 
     const worker = async () => {
-      while (!firstError && shouldContinue()) {
+      while (!worstError && shouldContinue()) {
         const index = nextIndex;
         nextIndex += 1;
         if (index >= items.length) {
@@ -2116,20 +2179,32 @@
         try {
           await run(items[index]);
         } catch (error) {
-          firstError = firstError || error;
+          if (!worstError || errorSeverity(error) > errorSeverity(worstError)) {
+            worstError = error;
+          }
           return;
         }
       }
     };
 
     await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-    if (firstError) {
-      throw firstError;
+    if (worstError) {
+      throw worstError;
     }
   }
 
+  // Which error decides for a pass whose requests failed in different ways. One
+  // that needs the user must not pass for a temporary one. An unreachable worker
+  // ranks between them: it pauses, but a provider's rejection says more.
+  function errorSeverity(error) {
+    if (TRANSIENT_ERROR_CODES.has(error?.code)) {
+      return 0;
+    }
+    return error?.code === "workerUnreachable" ? 1 : 2;
+  }
+
   async function translateVisible() {
-    if (!enabled || paused || translationCancelled) {
+    if (!enabled || paused || translationCancelled || waitingStart) {
       return { translatedCount: 0 };
     }
     if (pageIsHidden()) {
@@ -2139,6 +2214,12 @@
     if (translating) {
       rerunAfterTranslation = true;
       return { translatedCount: 0, queued: true };
+    }
+    if (Date.now() < nextAutoPassAt) {
+      // Queued before the last pass failed. The error stays on screen; this runs
+      // after the backoff, or not at all if the user has to retry.
+      scheduleScrollTranslation();
+      return { translatedCount: 0 };
     }
 
     resetSessionIfPageChanged();
@@ -2259,7 +2340,18 @@
       }
 
       if (!response?.ok) {
-        throw new Error(response?.error?.message || "Translation failed.");
+        // The model already left out all of these texts beside others, so asking
+        // for them alone fails like this. That is no reason to stop the page.
+        if (NOTHING_USABLE_CODES.has(response?.error?.code) &&
+            chunk.every((segment) => unansweredRequests.has(segment.cacheKey))) {
+          countUnanswered(chunk);
+          chunksDone += 1;
+          showFilamentProgress(chunksDone, chunksTotal);
+          return;
+        }
+        const error = new Error(response?.error?.message || "Translation failed.");
+        error.code = response?.error?.code;
+        throw error;
       }
 
       if (response.sessionLimitReached) {
@@ -2277,6 +2369,10 @@
         sessionUsage.outputTokens += response.usage.outputTokens || 0;
         sessionUsage.totalTokens += response.usage.totalTokens || 0;
       }
+
+      // Go by what the provider returned, not by what can still be applied.
+      const answeredIds = new Set((response.translations || []).filter(({ text }) => text).map(({ id }) => id));
+      countUnanswered(chunk.filter(({ id }) => !answeredIds.has(id)));
 
       const persistEntries = {};
       for (const translation of response.translations || []) {
@@ -2347,6 +2443,9 @@
       if (appliedRequestSegments > 0 && appliedRequestSegments < requestSegments.length) {
         rerunAfterTranslation = true;
       }
+      if (appliedRequestSegments > 0) {
+        failedPasses = 0;
+      }
 
       showIndicator(scrollTranslationEnabled ? "Translation active" : "Translation complete", "done");
       return { translatedCount: translatedCount + cachedCount, usage: sessionUsage };
@@ -2357,16 +2456,15 @@
       rerunAfterTranslation = false;
       hideFilament(0);
       if (error?.code === "workerUnreachable") {
-        // Pause rather than just erroring: scroll/mutation passes would
-        // otherwise re-trigger into the same dead worker, hang for another
-        // deadline, and overwrite this message with "Translating visible
-        // text". The paused indicator keeps the instruction visible and its
-        // resume button doubles as a manual retry once Safari is restarted.
+        // Pause rather than just erroring: the paused indicator keeps the
+        // instruction visible and its resume button doubles as a manual retry
+        // once Safari is restarted.
         pauseTranslation(error.message);
         return { translatedCount: translatedCount + cachedCount, paused: true, usage: sessionUsage };
       }
       const detail = (error?.message || "").trim();
       lastPassFailed = true;
+      limitAutoPasses(error);
       const indicatorLabel = detail
         ? `Translation failed — ${detail}`
         : "Translation failed";
@@ -2375,14 +2473,41 @@
     }
   }
 
+  function countUnanswered(segments) {
+    for (const segment of segments) {
+      unansweredRequests.set(segment.cacheKey, (unansweredRequests.get(segment.cacheKey) || 0) + 1);
+    }
+  }
+
+  function limitAutoPasses(error) {
+    clearTimeout(scrollTimer);
+    failedPassesLeft -= 1;
+    const mayRetry = TRANSIENT_ERROR_CODES.has(error?.code) && failedPassesLeft > 0;
+    const backoff = mayRetry ? AUTO_RETRY_BACKOFF_MS[failedPasses] : undefined;
+    failedPasses += 1;
+    nextAutoPassAt = backoff === undefined ? Infinity : Date.now() + backoff;
+  }
+
+  // For the user's own actions only: start, resume and retry. The pass they run
+  // right after replaces a start that is still waiting.
+  function allowAutoPasses() {
+    waitingStart = null;
+    failedPasses = 0;
+    failedPassesLeft = FAILED_PASS_BUDGET;
+    unansweredRequests.clear();
+    nextAutoPassAt = 0;
+  }
+
   function scheduleScrollTranslation() {
-    if (!enabled || paused || !scrollTranslationEnabled) {
+    if (!enabled || paused || !scrollTranslationEnabled || nextAutoPassAt === Infinity) {
       return;
     }
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => {
-      translateVisible();
-    }, SCROLL_DEBOUNCE_MS);
+      translateVisible().catch((error) => {
+        console.warn(error?.message || "Translation failed");
+      });
+    }, Math.max(SCROLL_DEBOUNCE_MS, nextAutoPassAt - Date.now()));
   }
 
   // iOS Safari keeps the page hidden (and pauses requestAnimationFrame) while the
@@ -2392,10 +2517,24 @@
   // empty and window.innerHeight is stale — so nothing translates until a scroll
   // forces a relayout. Deferring through two animation frames waits for the page
   // to become visible and lay out first (rAF callbacks don't fire while hidden).
-  function translateWhenVisible() {
+  // The user's own starts lift the retry stop here and not earlier: a request
+  // still in flight could fail while the frames are pending and set it again.
+  function translateWhenVisible({ byUser = false } = {}) {
+    const start = byUser ? {} : null;
+    if (byUser) {
+      waitingStart = start;
+    }
     return new Promise((resolve) => {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
+          if (byUser) {
+            if (waitingStart !== start) {
+              // Restored, stopped, or replaced by a later action.
+              resolve({ translatedCount: 0 });
+              return;
+            }
+            allowAutoPasses();
+          }
           resolve(translateVisible());
         });
       });
@@ -2411,6 +2550,7 @@
     enabled = false;
     paused = false;
     clearTimeout(scrollTimer);
+    waitingStart = null;
     resetSession();
     clearTranslationVisuals();
     hideIndicator();
@@ -2462,6 +2602,15 @@
   document.addEventListener("scroll", scheduleScrollTranslation, { capture: true, passive: true });
   window.addEventListener("resize", scheduleScrollTranslation, { passive: true });
   window.addEventListener("pagehide", pauseForPageDismissal, { passive: true });
+  // Navigating inside a single-page app earns a fresh token allowance; see
+  // resetSessionIfPageChanged. Scrolling, by touch or by key, doesn't count.
+  for (const type of ["click", "keydown"]) {
+    document.addEventListener(type, (event) => {
+      if (event.isTrusted && event.target !== indicatorHost && (type === "click" || event.key === "Enter")) {
+        userInputSinceAllowance = true;
+      }
+    }, { capture: true, passive: true });
+  }
   document.addEventListener("visibilitychange", () => {
     if (pageIsHidden()) {
       pauseForPageDismissal();
@@ -2473,6 +2622,11 @@
     if (pausedByDismissal && enabled && paused && !translationCancelled) {
       pausedByDismissal = false;
       paused = false;
+      if (lastPassFailed) {
+        // The pass failed after the page was hidden. Keep its error on screen.
+        scheduleScrollTranslation();
+        return;
+      }
       showIndicator("Translation active", "done");
       translateWhenVisible().catch((error) => {
         console.warn(error?.message || "Translation failed");
@@ -2545,10 +2699,10 @@
         return Promise.resolve({ ok: true });
       case "translateVisiblePage":
         configureTranslation(message);
-        return translateWhenVisible();
+        return translateWhenVisible({ byUser: true });
       case "startTranslateVisiblePage":
         configureTranslation(message);
-        translateWhenVisible().catch((error) => {
+        translateWhenVisible({ byUser: true }).catch((error) => {
           console.warn(error?.message || "Translation failed");
         });
         return Promise.resolve({ accepted: true, state: translationState() });
@@ -2584,7 +2738,7 @@
             resetSession();
           }
         }
-        return translateWhenVisible();
+        return translateWhenVisible({ byUser: true });
       default:
         return undefined;
     }
