@@ -44,6 +44,10 @@
 		E22009262FA7888000DCE940 /* readability.js in Resources */ = {isa = PBXBuildFile; fileRef = E22009062FA7888000DCE940 /* readability.js */; };
 		E22009272FA7888000DCE940 /* images in Resources */ = {isa = PBXBuildFile; fileRef = E22009072FA7888000DCE940 /* images */; };
 		E22009282FA7888000DCE940 /* _locales in Resources */ = {isa = PBXBuildFile; fileRef = E22009082FA7888000DCE940 /* _locales */; };
+		AA0012000000000000000011 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA0012000000000000000001 /* PrivacyInfo.xcprivacy */; };
+		AA0012000000000000000012 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA0012000000000000000001 /* PrivacyInfo.xcprivacy */; };
+		AA0012000000000000000013 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA0012000000000000000001 /* PrivacyInfo.xcprivacy */; };
+		AA0012000000000000000014 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = AA0012000000000000000001 /* PrivacyInfo.xcprivacy */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -112,6 +116,7 @@
 		E22009062FA7888000DCE940 /* readability.js */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.javascript; path = readability.js; sourceTree = "<group>"; };
 		E22009072FA7888000DCE940 /* images */ = {isa = PBXFileReference; lastKnownFileType = folder; path = images; sourceTree = "<group>"; };
 		E22009082FA7888000DCE940 /* _locales */ = {isa = PBXFileReference; lastKnownFileType = folder; path = _locales; sourceTree = "<group>"; };
+		AA0012000000000000000001 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -173,6 +178,7 @@
 			isa = PBXGroup;
 			children = (
 				E220087D2FA7888000DCE940 /* Assets.xcassets */,
+				AA0012000000000000000001 /* PrivacyInfo.xcprivacy */,
 			);
 			path = "Shared (App)";
 			sourceTree = "<group>";
@@ -397,6 +403,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AA0012000000000000000011 /* PrivacyInfo.xcprivacy in Resources */,
 				E220088D2FA7888000DCE940 /* LaunchScreenModern.storyboard in Resources */,
 				E22008BC2FA7888000DCE940 /* Assets.xcassets in Resources */,
 				E22008E92FA7888000DCE940 /* AppIcon.icon in Resources */,
@@ -407,6 +414,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AA0012000000000000000012 /* PrivacyInfo.xcprivacy in Resources */,
 				E22008EA2FA7888000DCE940 /* AppIcon.icon in Resources */,
 				E22008BD2FA7888000DCE940 /* Assets.xcassets in Resources */,
 			);
@@ -416,6 +424,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AA0012000000000000000013 /* PrivacyInfo.xcprivacy in Resources */,
 				E22009102FA7888000DCE940 /* manifest.json in Resources */,
 				E22009112FA7888000DCE940 /* popup.html in Resources */,
 				E22009122FA7888000DCE940 /* popup.css in Resources */,
@@ -432,6 +441,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				AA0012000000000000000014 /* PrivacyInfo.xcprivacy in Resources */,
 				E22009202FA7888000DCE940 /* manifest.json in Resources */,
 				E22009212FA7888000DCE940 /* popup.html in Resources */,
 				E22009222FA7888000DCE940 /* popup.css in Resources */,

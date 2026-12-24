@@ -56,6 +56,7 @@ What the Xcode project still owns per-target (only files Xcode genuinely needs):
 - `Polylens/iOS (App)/PolylensApp.swift` + `Info.plist` + launch screen storyboard
 - `Polylens/macOS (App)/PolylensApp.swift` + `Info.plist`
 - `Polylens/Shared (App)/Assets.xcassets`
+- `Polylens/Shared (App)/PrivacyInfo.xcprivacy` — the privacy manifest, one file in all four targets (app and extension bundles each need their own copy). It declares the "required reason" APIs the shared Swift uses: `UserDefaults` (app group, plus the `.standard` fallback) and `systemUptime`. Add a category when code starts using another one (file timestamps, disk space, …), and keep `NSPrivacyCollectedDataTypes` in line with the App Store privacy labels.
 - `Polylens/Shared (Extension)/SafariWebExtensionHandler.swift` — the thin `NSExtensionRequestHandling` shim around `MessageDispatcher`
 - `App/Shared/Polylens.entitlements`, `Extension/Shared/PolylensExtension.entitlements` (paths referenced from `CODE_SIGN_ENTITLEMENTS` build settings)
 
