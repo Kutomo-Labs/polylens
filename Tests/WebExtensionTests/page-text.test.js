@@ -91,12 +91,28 @@ class FakeElement extends FakeNode {
   }
 
   append(...children) {
-    for (const child of children) {
-      child.remove();
-      child.parentNode = this;
-      this.childNodes.push(child);
+    this.insertBefore(null, ...children);
+  }
+
+  insertBefore(next, ...children) {
+    for (const child of children) child.remove();
+    this.insert(next, children, []);
+  }
+
+  insert(next, children, removedNodes) {
+    for (const child of children) child.parentNode = this;
+    const index = next ? this.childNodes.indexOf(next) : this.childNodes.length;
+    this.childNodes.splice(index, 0, ...children);
+    this.page.record({ type: "childList", target: this, addedNodes: children, removedNodes }, this);
+  }
+
+  // Removes empty text nodes, as in a browser. (No test needs adjacent text
+  // nodes merged.)
+  normalize() {
+    for (const child of [...this.childNodes]) {
+      if (child.nodeType === 1) child.normalize();
+      else if (child.nodeValue === "") child.remove();
     }
-    this.page.record({ type: "childList", target: this, addedNodes: children, removedNodes: [] }, this);
   }
 
   appendChild(child) {
@@ -108,8 +124,7 @@ class FakeElement extends FakeNode {
     const removedNodes = this.childNodes;
     for (const child of removedNodes) child.parentNode = null;
     this.childNodes = [];
-    this.page.record({ type: "childList", target: this, addedNodes: [], removedNodes }, this);
-    this.append(...children);
+    this.insert(null, children, removedNodes);
   }
 
   get textContent() {
@@ -189,6 +204,7 @@ function openPage(t, { translate = defaultTranslation, latency = 0 } = {}) {
   page.body = new FakeElement(page, "body");
   page.root.append(page.body);
 
+  const isHidden = (node) => Boolean(node) && (node.style?.display === "none" || isHidden(node.parentNode));
   const elementsById = (node, id) => node.id === id
     ? node
     : (node.childNodes || []).map((child) => elementsById(child, id)).find(Boolean);
@@ -207,25 +223,30 @@ function openPage(t, { translate = defaultTranslation, latency = 0 } = {}) {
         detach() {},
         selectNodeContents(target) { node = target; },
         // Blank text has no box, which is what hides blanked nodes from a pass.
-        getClientRects: () => node.isConnected && node.textContent.trim()
+        getClientRects: () => node.isConnected && node.textContent.trim() && !isHidden(node)
           ? [{ width: 100, height: 20, top: 0, left: 0, right: 100, bottom: 20 }]
           : []
       };
     },
-    createTreeWalker(_root, _show, filter) {
+    createTreeWalker(root, _show, filter) {
       const nodes = [];
       const visit = (node) => {
         if (node.nodeType === 3) nodes.push(node);
         (node.childNodes || []).forEach(visit);
       };
-      visit(page.body);
-      return { nextNode: () => {
-        while (nodes.length > 0) {
-          const node = nodes.shift();
-          if (filter.acceptNode(node) === 1) return node;
+      visit(root === page.document ? page.body : root);
+      return {
+        currentNode: null,
+        nextNode() {
+          for (let i = nodes.indexOf(this.currentNode) + 1; i < nodes.length; i += 1) {
+            if (!filter || filter.acceptNode(nodes[i]) === 1) {
+              this.currentNode = nodes[i];
+              return nodes[i];
+            }
+          }
+          return null;
         }
-        return null;
-      } };
+      };
     },
     getElementById: (id) => elementsById(page.root, id) || null,
     querySelectorAll: () => []
@@ -255,7 +276,7 @@ function openPage(t, { translate = defaultTranslation, latency = 0 } = {}) {
     },
     console,
     document: page.document,
-    getComputedStyle: () => ({ display: "block", opacity: "1", visibility: "visible" }),
+    getComputedStyle: (element) => ({ display: element.style.display || "block", opacity: "1", visibility: "visible" }),
     location: { href: "https://example.test/", hostname: "example.test" },
     MutationObserver: class {
       constructor(callback) { this.callback = callback; }
@@ -468,7 +489,7 @@ test("replacing or removing an element inside a translated paragraph retranslate
   await page.wait(1000);
   assert.equal(block.textContent, "[FI] This is urgent news for everyone.");
 
-  strong.replaceChildren();
+  strong.remove();
   await page.wait(1000);
   assert.equal(block.textContent, "[FI] This is  news for everyone.");
   page.send("restoreOriginals");
@@ -589,6 +610,16 @@ test("a clock stops being sent for translation, then is translated once it stand
       const time = page.element("span", page.text("Time 0"));
       page.add("p", time, page.text(" in Helsinki"));
       return (value) => { time.textContent = value; };
+    } },
+    "old node parked in a hidden container": { build: (page) => {
+      const clock = page.add("p", page.text("Time 0"));
+      const parked = page.element("div");
+      parked.style.display = "none";
+      page.root.append(parked);
+      return (value) => {
+        parked.append(...clock.childNodes);
+        clock.append(page.text(value));
+      };
     } },
     "every inline child replaced": { build: (page) => {
       const clock = page.add("p", page.element("span", page.text("Time 0")), page.element("em", page.text(" in Helsinki")));
@@ -806,4 +837,131 @@ test("pausing or restoring drops the timer that waits for text to settle", async
       assert.equal(page.settleTimers.size, 0);
     });
   }
+});
+
+test("normalize() does not cost a translated paragraph its words", async (t) => {
+  for (const build of [emphasisParagraph, linkParagraph]) {
+    await t.test(build.name, async (t) => {
+      // Without the name in the answer, the link's text is blanked as well.
+      const page = openPage(t, { translate: () => "Translated sentence." });
+      const { block } = build(page);
+      await page.translate();
+      block.normalize();
+      await page.wait(1000);
+      assert.equal(block.textContent, "Translated sentence.");
+      assert.equal(page.requests.length, 1);
+
+      // Text appended afterwards is still translated on its own.
+      block.append(page.text(" More."));
+      await page.wait(1000);
+      assert.equal(block.textContent, "Translated sentence. Translated sentence.");
+      assert.equal(page.requests.at(-1), "More.");
+    });
+  }
+});
+
+test("text the site removes or replaces is not kept as if it were normalized away", async (t) => {
+  // The emphasis comes last, so nothing translated follows it.
+  const cases = {
+    "element removed": [(page, bold) => bold.remove(), "Latest "],
+    "text replaced": [(page, bold) => { bold.textContent = "weather"; }, "Latest weather"],
+    "emptied, then filled": [(page, bold) => {
+      bold.replaceChildren();
+      bold.append(page.text("weather"));
+    }, "Latest weather"],
+    "emptied, then filled later": [async (page, bold) => {
+      bold.replaceChildren();
+      await page.wait(1000);
+      bold.append(page.text("weather"));
+    }, "Latest weather"],
+    "emptied, then removed later": [async (page, bold) => {
+      bold.replaceChildren();
+      await page.wait(1000);
+      bold.remove();
+    }, "Latest "]
+  };
+  for (const [name, [change, expected]] of Object.entries(cases)) {
+    await t.test(name, async (t) => {
+      const page = openPage(t);
+      const bold = page.element("b", page.text("sports news"));
+      const block = page.add("p", page.text("Latest "), bold);
+      await page.translate();
+      await change(page, bold);
+      await page.wait(1000);
+      assert.equal(block.textContent, `[FI] ${expected}`);
+      page.send("restoreOriginals");
+      assert.equal(block.textContent, expected);
+    });
+  }
+});
+
+test("Restore does not bring back text the site emptied", async (t) => {
+  const page = openPage(t);
+  const { block, strong } = emphasisParagraph(page);
+  await page.translate();
+  strong.replaceChildren();
+  await page.wait(1000);
+  page.send("restoreOriginals");
+  assert.equal(block.textContent, "This is  news for everyone.");
+});
+
+test("text inserted inside a paragraph is translated in its place", async (t) => {
+  for (const latency of [0, 2000]) {
+    for (const build of [emphasisParagraph, linkParagraph]) {
+      await t.test(`${build.name}, ${latency} ms latency`, async (t) => {
+        const page = openPage(t, { latency });
+        const { block } = build(page);
+        page.send("startTranslateVisiblePage");
+        await page.wait(1000);
+
+        block.insertBefore(block.childNodes[1], page.element("i", page.text("really ")));
+        const current = build === linkParagraph
+          ? "Chair really Mirva Saukkola said hello."
+          : "This is really important news for everyone.";
+        await page.wait(latency * 2 + 1000);
+        assert.equal(block.textContent, `[FI] ${current}`);
+        assert.equal(page.requests.length, 2);
+
+        page.send("restoreOriginals");
+        assert.equal(block.textContent, current);
+      });
+    }
+  }
+});
+
+test("text added around a paragraph, or that is never translated, leaves it alone", async (t) => {
+  const page = openPage(t);
+  const code = page.element("code", page.text("npm"));
+  const block = page.add("p", page.text("Run "), code, page.text(" in the folder."));
+  await page.translate();
+  assert.equal(page.requests.length, 1);
+  const translated = block.textContent;
+
+  code.textContent = "yarn";
+  block.insertBefore(code, page.element("code", page.text("sudo ")));
+  await page.wait(1000);
+  assert.equal(page.requests.length, 1);
+  assert.equal(block.textContent, translated.replace("npm", "sudo yarn"));
+
+  block.append(page.text(" Then wait."));
+  await page.wait(1000);
+  block.insertBefore(block.childNodes[0], page.text("Note: "));
+  await page.wait(1000);
+  assert.deepEqual(page.requests.slice(1), ["Then wait.", "Note:"]);
+});
+
+test("a paragraph taken apart off the page is corrected while paused", async (t) => {
+  const page = openPage(t);
+  const bold = page.element("b", page.text("sports news"));
+  const first = page.text("Latest ");
+  const block = page.add("p", first, bold);
+  const [one, two] = [page.add("p"), page.add("p")];
+  await page.translate();
+  page.send("pauseScrollTranslation");
+  block.remove();
+  await page.wait(100);
+  one.append(first);
+  two.append(bold);
+  await Promise.resolve();
+  assert.deepEqual([one.textContent, two.textContent], ["Latest ", "sports news"]);
 });
