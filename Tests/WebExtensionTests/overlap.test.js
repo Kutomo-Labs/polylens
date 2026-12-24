@@ -12,7 +12,10 @@ class FakeNode {
   constructor() {
     this.parentElement = null;
     this.previousSibling = null;
-    this.isConnected = true;
+  }
+
+  get isConnected() {
+    return this.tagName === "HTML" || Boolean(this.parentElement?.isConnected);
   }
 
   getRootNode() {
@@ -52,6 +55,14 @@ class FakeElement extends FakeNode {
     child.parentElement = this;
     this.childNodes.push(child);
     return child;
+  }
+
+  replaceWith(other) {
+    const siblings = this.parentElement.childNodes.map((child) => child === this ? other : child);
+    const parent = this.parentElement;
+    this.parentElement = null;
+    parent.childNodes = [];
+    siblings.forEach((child) => parent.appendChild(child));
   }
 
   // Parts of the injected UI (indicator, progress bar) are created on demand,
@@ -118,7 +129,7 @@ const settle = async () => {
 
 // Every translateBatch waits in `requests` until the test answers it. Debounce
 // and collapse timers are collected, not run; `fireDebounce` runs a scroll pass.
-function openPage(blocks, { cache = {}, holdCacheLoad = false } = {}) {
+function openPage(blocks, { cache = {}, holdCacheLoad = false, article = false } = {}) {
   const body = new FakeElement("body", ...blocks);
   const html = new FakeElement("html", new FakeElement("head"), body);
   const documentListeners = {};
@@ -146,14 +157,14 @@ function openPage(blocks, { cache = {}, holdCacheLoad = false } = {}) {
       selectNodeContents() {},
       getClientRects: () => [{ width: 10, height: 10, top: 0, left: 0, right: 10, bottom: 10 }]
     }),
-    createTreeWalker(_root, _show, filter) {
+    createTreeWalker(root, _show, filter) {
       if (failNextWalk) {
         failNextWalk = false;
         throw new Error("walker failed");
       }
       const texts = [];
       const visit = (node) => node.nodeType === 3 ? texts.push(node) : node.childNodes.forEach(visit);
-      visit(body);
+      visit(root === document ? body : root);
       return {
         nextNode() {
           while (texts.length > 0) {
@@ -165,6 +176,7 @@ function openPage(blocks, { cache = {}, holdCacheLoad = false } = {}) {
       };
     },
     getElementById: () => null,
+    cloneNode: () => document,
     querySelectorAll: (selector) => html.querySelectorAll(selector)
   };
 
@@ -226,12 +238,19 @@ function openPage(blocks, { cache = {}, holdCacheLoad = false } = {}) {
     clearInterval() {},
     window: { addEventListener() {}, innerHeight: 768, innerWidth: 1024 }
   };
+  if (article) {
+    context.Readability = class {
+      parse() {
+        return { title: "", textContent: body.querySelector("article")?.textContent || "" };
+      }
+    };
+  }
   context.globalThis = context;
   vm.runInNewContext(source, context, { filename: "WebExtension/content.js" });
 
   const injected = (id) => html.childNodes.find((node) => node.id === id);
   const send = (type, extra = {}) => listener({
-    type, targetLang: "FI", scrollTranslationEnabled: true, articleDetectionEnabled: false, ...extra
+    type, targetLang: "FI", scrollTranslationEnabled: true, articleDetectionEnabled: article, ...extra
   });
 
   return {
@@ -500,6 +519,35 @@ for (const pauseFirst of [false, true]) {
     assert.equal(sent.length, 60);
     assert.equal(new Set(page.requests.map((request) => request.sessionId)).size, 1);
     assert.equal((await page.state()).usage.totalTokens, page.requests.length * 100);
+  });
+}
+
+for (const startAgain of [true, false]) {
+  test(`an article replaced during a pass is translated ${startAgain ? "after a joining start" : "by the follow-up pass"}`, async () => {
+    const article = (name) => new FakeElement("article", ...Array.from({ length: 4 }, (_, i) =>
+      p(`${name} paragraph ${i} ${"with plenty of words ".repeat(8)}`)));
+    const [before, after] = [article("Old"), article("New")];
+    const nav = p("Site navigation");
+    const page = openPage([nav, before], { article: true });
+    page.start();
+    await settle();
+    assert.equal(page.requests[0].texts.length, 4);
+
+    before.replaceWith(after);
+    if (startAgain) {
+      page.start();
+    } else {
+      page.scroll();
+      await page.fireDebounce();
+    }
+    page.requests[0].answer();
+    await settle();
+    await page.fireDebounce();
+    await page.finish(page.requests.slice(0, 1));
+
+    assert.equal(after.childNodes.every((block) => block.textContent.startsWith("[FI] New")), true);
+    // Still limited to the article.
+    assert.equal(nav.textContent, "Site navigation");
   });
 }
 

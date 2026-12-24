@@ -1722,7 +1722,9 @@
     if (!articleDetectionEnabled) {
       return document;
     }
-    if (!articleScopeResolved) {
+    // A site can replace its article container without changing the URL; the
+    // detached one would never yield text again.
+    if (!articleScopeResolved || (articleScopeRoot && !articleScopeRoot.isConnected)) {
       articleScopeRoot = detectArticleScope();
       articleScopeResolved = true;
     }
