@@ -48,6 +48,9 @@
   const SITE_EDITS_BEFORE_WAIT = 5;
   const SITE_EDIT_WAIT_MS = 5_000;
   const SITE_EDIT_MAX_WAIT_MS = 120_000;
+  // How many text nodes to look past for the paragraph around newly added text.
+  // Whatever lies further away is left to the next pass.
+  const BORDER_SEARCH_LIMIT = 20;
   const MAX_CACHE_ENTRIES = 2000;
   const ARTICLE_TEXT_THRESHOLD = 500;
   const INDICATOR_HOST_ID = "__polylensTranslationIndicator";
@@ -412,13 +415,34 @@
     }
   }
 
-  // The text nodes whose paragraphs these mutation records may have changed.
+  // The closest text node of the same block, in one direction, that belongs to a
+  // translated segment or is new itself (and so does its own search from there).
+  function borderingNode(node, direction, newNodes) {
+    const block = blockOrRoot(node);
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    walker.currentNode = node;
+    for (let i = 0; i < BORDER_SEARCH_LIMIT && walker[direction](); i += 1) {
+      const found = walker.currentNode;
+      if ((unitByNode.has(found) || newNodes.has(found)) && blockOrRoot(found) === block) {
+        return found;
+      }
+    }
+    return null;
+  }
+
+  // The text nodes whose paragraphs these mutation records may have changed. New
+  // text only concerns the paragraph it landed in, so this looks at what borders
+  // it: a transcript or feed can append to one huge block all the time.
   function textTouchedBy(records) {
     const touched = [];
-    const blocks = new Set();
+    const newNodes = new Set();
     for (const { type, target, addedNodes, removedNodes } of records) {
       if (type === "characterData") {
         touched.push(target);
+        // Possibly a blank placeholder that now has text.
+        if (!unitByNode.has(target) && target.nodeValue.trim()) {
+          newNodes.add(target);
+        }
         continue;
       }
       for (const node of removedNodes) {
@@ -431,11 +455,23 @@
       }
       for (const node of Array.from(addedNodes).flatMap(textNodesIn)) {
         if (node.nodeValue.trim()) {
-          blocks.add(blockOrRoot(node));
+          newNodes.add(node);
         }
       }
     }
-    return [...touched, ...blocks].flatMap(textNodesIn);
+    for (const node of newNodes) {
+      touched.push(node);
+      // Next to the outer end of a segment is outside it; anywhere else is inside.
+      const before = borderingNode(node, "previousNode", newNodes);
+      if (before && before !== unitByNode.get(before)?.lastNode) {
+        touched.push(before);
+      }
+      const after = borderingNode(node, "nextNode", newNodes);
+      if (after && after !== unitByNode.get(after)?.firstNode) {
+        touched.push(after);
+      }
+    }
+    return touched.flatMap(textNodesIn);
   }
 
   function mostEdited(records) {
@@ -665,6 +701,8 @@
       rerunAfterTranslation = true;
       return 0;
     }
+    source.firstNode = nodes[0];
+    source.lastNode = nodes[nodes.length - 1];
     nodes.forEach((node, i) => {
       originalTextByNode.set(node, source.originals[i]);
       unitByNode.set(node, source);
@@ -2218,7 +2256,10 @@
         }
 
         for (const source of groupSources) {
-          source.nearbyNodes = new Set(textNodesAcross(segmentHighlightNodes(source)));
+          // Blank ones are left out, unless Polylens blanked them: once they get
+          // text, that text is new.
+          source.nearbyNodes = new Set(textNodesAcross(segmentHighlightNodes(source))
+            .filter((node) => node.nodeValue.trim() || unitByNode.has(node)));
           const cached = translationCache.get(source.cacheKey);
           const readyAt = segmentReadyAt(trackSiteEdits(source, lostByBlock), Boolean(cached));
           if (readyAt > Date.now()) {
@@ -2592,6 +2633,7 @@
   function configureTranslation(message) {
     translationCancelled = false;
     showingOriginals = false;
+    applyTranslatedDisplayMode();
     targetLang = message.targetLang || targetLang;
     scrollTranslationEnabled = message.scrollTranslationEnabled ?? scrollTranslationEnabled;
     articleDetectionEnabled = message.articleDetectionEnabled ?? articleDetectionEnabled;
@@ -2720,6 +2762,7 @@
       case "resumeScrollTranslation":
         translationCancelled = false;
         showingOriginals = false;
+        applyTranslatedDisplayMode();
         enabled = true;
         paused = false;
         {

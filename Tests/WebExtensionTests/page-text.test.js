@@ -58,8 +58,12 @@ class FakeNode {
 class FakeText extends FakeNode {
   constructor(page, value) {
     super(page);
-    this.nodeType = 3;
     this.value = value;
+  }
+
+  get nodeType() {
+    this.page.visits += 1;
+    return 3;
   }
 
   get nodeValue() {
@@ -186,6 +190,8 @@ function openPage(t, { translate = defaultTranslation, latency = 0 } = {}) {
   let records = [];
   const page = {
     requests: [],
+    // Text nodes content.js has looked at, by walking the tree.
+    visits: 0,
     // Pending timers for text that has to stay put before it is sent again.
     settleTimers: new Set(),
     record(record, node) {
@@ -231,14 +237,21 @@ function openPage(t, { translate = defaultTranslation, latency = 0 } = {}) {
     createTreeWalker(root, _show, filter) {
       const nodes = [];
       const visit = (node) => {
-        if (node.nodeType === 3) nodes.push(node);
+        if (node instanceof FakeText) nodes.push(node);
         (node.childNodes || []).forEach(visit);
       };
       visit(root === page.document ? page.body : root);
       return {
         currentNode: null,
         nextNode() {
-          for (let i = nodes.indexOf(this.currentNode) + 1; i < nodes.length; i += 1) {
+          return this.step(1);
+        },
+        previousNode() {
+          return this.step(-1);
+        },
+        step(direction) {
+          for (let i = nodes.indexOf(this.currentNode) + direction; nodes[i]; i += direction) {
+            page.visits += 1;
             if (!filter || filter.acceptNode(nodes[i]) === 1) {
               this.currentNode = nodes[i];
               return nodes[i];
@@ -964,4 +977,119 @@ test("a paragraph taken apart off the page is corrected while paused", async (t)
   two.append(bold);
   await Promise.resolve();
   assert.deepEqual([one.textContent, two.textContent], ["Latest ", "sports news"]);
+});
+
+test("the cost of appending to a block does not grow with the block", async (t) => {
+  const row = (page, i) => page.element("span", page.text(`Row ${i} ${"of the transcript ".repeat(6)}`));
+  const blocks = {
+    "every row its own segment": () => [],
+    // A link makes the whole block one segment, however long it is.
+    "one segment": (page) => [page.text("Full "), page.element("a", page.text("Transcript"))]
+  };
+  const visitsPerAppend = async (t, start, size, translatedRows) => {
+    const page = openPage(t);
+    const rows = Array.from({ length: size }, (_, i) => row(page, i));
+    const block = page.add("div", ...start(page), ...rows.slice(0, translatedRows));
+    await page.translate();
+    page.send("pauseScrollTranslation");
+    block.append(...rows.slice(translatedRows));
+    await Promise.resolve();
+
+    page.visits = 0;
+    for (let i = 0; i < 10; i += 1) {
+      block.append(row(page, size + i));
+      await Promise.resolve();
+    }
+    assert.match(block.textContent, /^\[FI\] /);
+    t.mock.timers.reset();
+    return page.visits / 10;
+  };
+  for (const [name, start] of Object.entries(blocks)) {
+    for (const untranslated of [0, 80]) {
+      await t.test(`${name}, ${untranslated} rows not translated yet`, async (t) => {
+        const small = await visitsPerAppend(t, start, 100, 100 - untranslated);
+        const large = await visitsPerAppend(t, start, 400, 400 - untranslated);
+        assert.equal(large, small);
+        assert.ok(large < 50, `${large} text nodes visited`);
+      });
+    }
+  }
+});
+
+test("text far inside a long gap of a paragraph is still found by the next pass", async (t) => {
+  const page = openPage(t);
+  const tokens = Array.from({ length: 60 }, (_, i) => page.text(`token${i} `));
+  const code = page.element("code", ...tokens);
+  const after = page.text(" to start.");
+  const middle = page.element("span", code, page.element("code", ...Array.from({ length: 60 }, () => page.text("x"))));
+  const block = page.add("p", page.text("Run "), middle, after);
+  await page.translate();
+  middle.insertBefore(middle.childNodes[1], page.text("twice "));
+  await page.wait(1000);
+  assert.equal(page.requests.at(-1), "Run twice  to start.");
+  page.send("restoreOriginals");
+  assert.equal(block.childNodes[0].nodeValue + after.nodeValue, "Run  to start.");
+});
+
+test("several pieces inserted at once release the paragraph around them", async (t) => {
+  // The emphasis is a translated paragraph of its own that moves in whole.
+  const page = openPage(t);
+  const { block } = emphasisParagraph(page);
+  const other = page.add("p", page.element("i", page.text("one ")), page.element("i", page.text("two ")));
+  await page.translate();
+  page.send("pauseScrollTranslation");
+  block.insertBefore(block.childNodes[1], ...other.childNodes.slice(), page.element("i", page.text("three ")));
+  await Promise.resolve();
+  assert.ok(block.textContent.startsWith("This is "), block.textContent);
+  page.send("resumeScrollTranslation");
+  await page.wait(1000);
+  page.send("restoreOriginals");
+  assert.equal(block.textContent, "This is one two three important news for everyone.");
+});
+
+test("a blank placeholder that gets text later is translated in its place", async (t) => {
+  for (const latency of [0, 2000]) {
+    await t.test(latency ? "while the request is running" : "after translation", async (t) => {
+      const page = openPage(t, { latency });
+      const placeholder = page.text(" ");
+      const block = page.add("p", page.text("Before this sentence"), page.element("b", placeholder), page.text("comes to an end."));
+      page.send("startTranslateVisiblePage");
+      await page.wait(1000);
+
+      placeholder.nodeValue = " something special ";
+      await Promise.resolve();
+      assert.equal(block.textContent, "Before this sentence something special comes to an end.");
+      await page.wait(latency * 2 + 1000);
+      assert.equal(block.textContent, "[FI] Before this sentence something special comes to an end.");
+      assert.equal(page.requests.length, 2);
+      page.send("restoreOriginals");
+      assert.equal(block.textContent, "Before this sentence something special comes to an end.");
+    });
+  }
+});
+
+test("starting again while originals are shown brings the translation back", async (t) => {
+  for (const message of ["startTranslateVisiblePage", "resumeScrollTranslation"]) {
+    await t.test(message, async (t) => {
+      const page = openPage(t);
+      const single = page.text("Headline");
+      page.add("p", single);
+      const { block, bold } = emphasisParagraph(page);
+      await page.translate();
+      page.click(".toggle-display");
+      assert.equal(single.nodeValue, "Headline");
+
+      // An edit nothing has reacted to yet must survive the switch.
+      bold.nodeValue = "urgent";
+      page.send(message);
+      assert.equal(single.nodeValue, "[FI] Headline");
+      assert.equal(block.textContent, "This is urgent news for everyone.");
+      await page.wait(1000);
+      assert.equal(block.textContent, "[FI] This is urgent news for everyone.");
+      assert.equal(page.requests.length, 3);
+
+      page.click(".toggle-display");
+      assert.equal(single.nodeValue, "Headline");
+    });
+  }
 });
