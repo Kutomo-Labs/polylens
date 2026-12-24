@@ -43,6 +43,18 @@ private final class FakeUsageLog: UsageLog, @unchecked Sendable {
     func entries(since date: Date) -> [UsageEntry] { entries.filter { $0.timestamp >= date } }
 }
 
+private struct FailingTranslationClient: TranslationClient {
+    let error: PolylensError
+
+    func translate(
+        segments: [TranslationSegment],
+        configuration: TranslationClientConfiguration
+    ) async throws -> TranslationBatchResult { throw error }
+    func verifyAPIKey(_ apiKey: String) async throws {}
+    func verifyModel(_ model: String, apiKey: String) async throws {}
+    func listModels(apiKey: String) async throws -> [ModelCatalogEntry] { [] }
+}
+
 private final class StubTranslationClient: TranslationClient, @unchecked Sendable {
     let result: TranslationBatchResult
     var capturedConfiguration: TranslationClientConfiguration?
@@ -405,6 +417,27 @@ struct MessageDispatcherTests {
         #expect(response["ok"] as? Bool == false)
         let error = try #require(response["error"] as? [String: Any])
         #expect(error["code"] as? String == "missingAPIKey")
+    }
+
+    @Test("error codes are stable and separate transient failures from lasting ones", arguments: [
+        (PolylensError.malformedStructuredOutput(provider: .groq), "malformedStructuredOutput"),
+        (.rateLimited(provider: .groq), "rateLimited"),
+        (.networkFailure("The connection was lost."), "networkFailure"),
+        (.providerError(provider: .groq, statusCode: 503, message: "Overloaded"), "providerUnavailable"),
+        (.openAIError(statusCode: 500, message: "Server error"), "providerUnavailable"),
+        (.providerError(provider: .openRouter, statusCode: 402, message: "Add credits"), "providerError")
+    ])
+    func errorCodes(error: PolylensError, code: String) async throws {
+        let dispatcher = makeDispatcher(openAIClient: FailingTranslationClient(error: error))
+
+        let response = await dispatcher.handle([
+            "type": "translateBatch",
+            "segments": [["id": "seg-1", "text": "Hello"]]
+        ])
+
+        let failure = try #require(response["error"] as? [String: Any])
+        #expect(failure["code"] as? String == code)
+        #expect(failure["message"] as? String == error.localizedDescription)
     }
 
     @Test("unknown message type returns structured error")

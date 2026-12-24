@@ -69,7 +69,7 @@ public final class MessageDispatcher: @unchecked Sendable {
                 return errorResponse(code: "unknownMessage", message: "Unknown native message: \(type).")
             }
         } catch let error as PolylensError {
-            return errorResponse(code: String(describing: error), message: error.localizedDescription)
+            return errorResponse(code: error.code, message: error.localizedDescription)
         } catch {
             return errorResponse(code: "nativeError", message: error.localizedDescription)
         }

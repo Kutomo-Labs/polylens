@@ -39,6 +39,19 @@
   // scroll translation requests text shortly before the user reaches it.
   const VIEWPORT_LOOKAHEAD_FACTOR = 0.5;
   const SCROLL_DEBOUNCE_MS = 450;
+  // Failed calls report no usage, although the provider may have billed them, so
+  // the token limit can't stop a page from retrying forever. Only these errors
+  // may clear up on their own; any other waits for the user to retry. The native
+  // TranslationRetry has already retried them within the request.
+  const TRANSIENT_ERROR_CODES = new Set([
+    "networkFailure",
+    "providerUnavailable",
+    "rateLimited",
+    "nativeMessagingFailed"
+  ]);
+  // One entry per automatic retry in a row, in case the page or a scroll asks
+  // for one. After the last, the user has to retry.
+  const AUTO_RETRY_BACKOFF_MS = [5_000, 30_000];
   const INDICATOR_COLLAPSE_MS = 3000;
   // Longer when the user opened the bar: they need time to pick a control.
   const INDICATOR_REOPENED_COLLAPSE_MS = 8000;
@@ -81,7 +94,9 @@
   let scrollTranslationEnabled = true;
   let articleDetectionEnabled = true;
   let sessionId = createSessionId();
-  let sessionURL = location.href;
+  let sessionURL = pageURL();
+  // A trusted click or Enter since the page last got a full token allowance.
+  let userInputSinceAllowance = false;
   let sessionUsage = emptyUsage();
   let articleScopeRoot = null;
   let articleScopeResolved = false;
@@ -105,6 +120,10 @@
   // The last pass ended in an error. Kept apart from indicatorState, which any
   // later message overwrites, so the popup can offer "Try Again".
   let lastPassFailed = false;
+  // Failed passes in a row, and when the next automatic pass may run. Infinity
+  // means not until the user retries.
+  let failedPasses = 0;
+  let nextAutoPassAt = 0;
   let limitReached = false;
   let translationCancelled = false;
   let showingOriginals = false;
@@ -192,10 +211,16 @@
     return { inputTokens: 0, outputTokens: 0, totalTokens: 0 };
   }
 
+  // An in-page anchor is the same page; `#/` and `#!` are hash-routed apps.
+  function pageURL() {
+    return location.href.replace(/#(?![/!]).*$/, "");
+  }
+
   function resetSession() {
     sessionId = createSessionId();
-    sessionURL = location.href;
+    sessionURL = pageURL();
     sessionUsage = emptyUsage();
+    userInputSinceAllowance = false;
     limitReached = false;
     lastPassFailed = false;
     dismissedMessage = null;
@@ -209,9 +234,18 @@
   }
 
   function resetSessionIfPageChanged() {
-    if (sessionURL !== location.href) {
-      resetSession();
+    if (sessionURL === pageURL()) {
+      return;
     }
+    if (userInputSinceAllowance) {
+      resetSession();
+      return;
+    }
+    // The page changed its URL by itself (infinite scroll, or a script after
+    // more tokens): look for the article again, but keep the usage.
+    sessionURL = pageURL();
+    articleScopeRoot = null;
+    articleScopeResolved = false;
   }
 
   function normalizeCacheText(text) {
@@ -1490,7 +1524,9 @@
     if (limitReached) {
       limitReached = false;
       sessionUsage = emptyUsage();
+      userInputSinceAllowance = false;
     }
+    allowAutoPasses();
     showIndicator("Translation active", "done");
     translateVisible();
   }
@@ -1502,13 +1538,19 @@
     enabled = true;
     paused = false;
     rerunAfterTranslation = false;
+    allowAutoPasses();
     showIndicator("Retrying translation");
     translateVisible().catch((error) => {
       console.warn(error?.message || "Translation failed");
     });
   }
 
-  function toggleOverlayPause() {
+  function toggleOverlayPause(event) {
+    // The bar is in an open shadow root, so page scripts can click it too. Only
+    // the user may resume or retry; pressing the button by keyboard is trusted.
+    if (!event.isTrusted) {
+      return;
+    }
     if (indicatorState === "error") {
       retryTranslation();
       return;
@@ -2177,7 +2219,9 @@
       }
 
       if (!response?.ok) {
-        throw new Error(response?.error?.message || "Translation failed.");
+        const error = new Error(response?.error?.message || "Translation failed.");
+        error.code = response?.error?.code;
+        throw error;
       }
 
       if (translationCancelled) {
@@ -2207,6 +2251,7 @@
         }
 
         appliedRequestSegments += 1;
+        failedPasses = 0;
         cacheTranslation(source.cacheKey, translation.text);
         persistEntries[source.cacheKey] = translation.text;
         for (const groupedSource of groupedSegments.get(source.cacheKey) || [source]) {
@@ -2281,16 +2326,15 @@
         return { translatedCount: translatedCount + cachedCount, cancelled: true, usage: sessionUsage };
       }
       if (error?.code === "workerUnreachable") {
-        // Pause rather than just erroring: scroll/mutation passes would
-        // otherwise re-trigger into the same dead worker, hang for another
-        // deadline, and overwrite this message with "Translating visible
-        // text". The paused indicator keeps the instruction visible and its
-        // resume button doubles as a manual retry once Safari is restarted.
+        // Pause rather than just erroring: the paused indicator keeps the
+        // instruction visible and its resume button doubles as a manual retry
+        // once Safari is restarted.
         pauseTranslation(error.message);
         return { translatedCount: translatedCount + cachedCount, paused: true, usage: sessionUsage };
       }
       const detail = (error?.message || "").trim();
       lastPassFailed = true;
+      limitAutoPasses(error);
       const indicatorLabel = detail
         ? `Translation failed — ${detail}`
         : "Translation failed";
@@ -2310,14 +2354,29 @@
     }
   }
 
+  function limitAutoPasses(error) {
+    clearTimeout(scrollTimer);
+    const backoff = TRANSIENT_ERROR_CODES.has(error?.code) ? AUTO_RETRY_BACKOFF_MS[failedPasses] : undefined;
+    failedPasses += 1;
+    nextAutoPassAt = backoff === undefined ? Infinity : Date.now() + backoff;
+  }
+
+  // For the user's own actions only: start, resume and retry.
+  function allowAutoPasses() {
+    failedPasses = 0;
+    nextAutoPassAt = 0;
+  }
+
   function scheduleScrollTranslation() {
-    if (!enabled || paused || !scrollTranslationEnabled) {
+    if (!enabled || paused || !scrollTranslationEnabled || nextAutoPassAt === Infinity) {
       return;
     }
     clearTimeout(scrollTimer);
     scrollTimer = setTimeout(() => {
-      translateVisible();
-    }, SCROLL_DEBOUNCE_MS);
+      translateVisible().catch((error) => {
+        console.warn(error?.message || "Translation failed");
+      });
+    }, Math.max(SCROLL_DEBOUNCE_MS, nextAutoPassAt - Date.now()));
   }
 
   // iOS Safari keeps the page hidden (and pauses requestAnimationFrame) while the
@@ -2373,6 +2432,7 @@
     scrollTranslationEnabled = message.scrollTranslationEnabled ?? scrollTranslationEnabled;
     articleDetectionEnabled = message.articleDetectionEnabled ?? articleDetectionEnabled;
     resetSession();
+    allowAutoPasses();
     // A new run introduces itself with the full bar.
     setIndicatorCollapsed(false);
     enabled = true;
@@ -2387,6 +2447,15 @@
   document.addEventListener("scroll", scheduleScrollTranslation, { capture: true, passive: true });
   window.addEventListener("resize", scheduleScrollTranslation, { passive: true });
   window.addEventListener("pagehide", pauseForPageDismissal, { passive: true });
+  // Navigating inside a single-page app earns a fresh token allowance; see
+  // resetSessionIfPageChanged. Scrolling, by touch or by key, doesn't count.
+  for (const type of ["click", "keydown"]) {
+    document.addEventListener(type, (event) => {
+      if (event.isTrusted && event.target !== indicatorHost && (type === "click" || event.key === "Enter")) {
+        userInputSinceAllowance = true;
+      }
+    }, { capture: true, passive: true });
+  }
   document.addEventListener("visibilitychange", () => {
     if (pageIsHidden()) {
       pauseForPageDismissal();
@@ -2398,6 +2467,11 @@
     if (pausedByDismissal && enabled && paused && !translationCancelled) {
       pausedByDismissal = false;
       paused = false;
+      if (lastPassFailed) {
+        // The pass failed after the page was hidden. Keep its error on screen.
+        scheduleScrollTranslation();
+        return;
+      }
       showIndicator("Translation active", "done");
       translateWhenVisible().catch((error) => {
         console.warn(error?.message || "Translation failed");
@@ -2493,6 +2567,7 @@
         showingOriginals = false;
         enabled = true;
         paused = false;
+        allowAutoPasses();
         {
           const previousTargetLang = targetLang;
           const previousArticleDetection = articleDetectionEnabled;

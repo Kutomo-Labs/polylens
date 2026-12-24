@@ -250,6 +250,33 @@ public enum PolylensError: Error, Equatable, LocalizedError, Sendable {
     case chatGPTUsageLimitReached
     case chatGPTPlanUnavailable
 
+    /// Stable identifier for the extension's JavaScript, without associated
+    /// values. `content.js` lists the codes it may retry automatically
+    /// (`TRANSIENT_ERROR_CODES`), so rename them in both places.
+    nonisolated public var code: String {
+        switch self {
+        case .missingAPIKey: "missingAPIKey"
+        case .invalidAPIKey: "invalidAPIKey"
+        case .quotaExceeded: "quotaExceeded"
+        case .openAIError, .providerError:
+            TranslationRetry.isTransient(self) ? "providerUnavailable" : "providerError"
+        case .networkFailure: "networkFailure"
+        case .invalidResponse: "invalidResponse"
+        case .malformedStructuredOutput: "malformedStructuredOutput"
+        case .invalidModel: "invalidModel"
+        case .modelCapabilityUnsupported: "modelCapabilityUnsupported"
+        case .requestTooLarge: "requestTooLarge"
+        case .sessionUsageLimitReached: "sessionUsageLimitReached"
+        case .responseTruncated: "responseTruncated"
+        case .requestTooLargeForProvider: "requestTooLargeForProvider"
+        case .rateLimited: "rateLimited"
+        case .chatGPTSignInRequired: "chatGPTSignInRequired"
+        case .chatGPTSignInFailed: "chatGPTSignInFailed"
+        case .chatGPTUsageLimitReached: "chatGPTUsageLimitReached"
+        case .chatGPTPlanUnavailable: "chatGPTPlanUnavailable"
+        }
+    }
+
     nonisolated public var errorDescription: String? {
         switch self {
         case .missingAPIKey:

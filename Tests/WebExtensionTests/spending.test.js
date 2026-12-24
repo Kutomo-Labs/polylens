@@ -1,0 +1,500 @@
+// A page must not be able to make Polylens spend tokens the user didn't allow.
+// These drive the real translateVisible loop: messages in, mutations and scroll
+// events from the page, clicks on the in-page bar, translateBatch requests out.
+const assert = require("node:assert/strict");
+const fs = require("node:fs");
+const path = require("node:path");
+const test = require("node:test");
+const vm = require("node:vm");
+
+const source = (name) =>
+  fs.readFileSync(path.join(__dirname, "..", "..", "WebExtension", name), "utf8");
+const settle = async () => {
+  for (let i = 0; i < 10; i += 1) await new Promise((resolve) => setImmediate(resolve));
+};
+
+class Target {
+  listeners = {};
+  addEventListener(type, listener) {
+    (this.listeners[type] ||= []).push(listener);
+  }
+  emit(type, event = {}) {
+    for (const listener of this.listeners[type] || []) listener({ type, target: this, ...event });
+  }
+}
+
+class Element extends Target {
+  nodeType = 1;
+  childNodes = [];
+  style = {};
+  dataset = {};
+  attributes = {};
+  parentElement = null;
+  shadowRoot = null;
+  id = "";
+  className = "";
+  textContent = "";
+  classList = { add() {}, remove() {}, toggle() {} };
+  constructor(tagName) {
+    super();
+    this.tagName = tagName.toUpperCase();
+  }
+  appendChild(child) {
+    child.parentElement = this;
+    this.childNodes.push(child);
+    return child;
+  }
+  append(...children) {
+    children.forEach((child) => this.appendChild(child));
+  }
+  remove() {}
+  setAttribute(name, value) {
+    this.attributes[name] = value;
+  }
+  getAttribute(name) {
+    return this.attributes[name] ?? null;
+  }
+  matches(selector) {
+    return selector.split(",").some((part) => part.trim().toUpperCase() === this.tagName);
+  }
+  closest(selector) {
+    return this.matches(selector) ? this : this.parentElement?.closest(selector) ?? null;
+  }
+  querySelectorAll() {
+    return [];
+  }
+  querySelector() {
+    return null;
+  }
+  attachShadow() {
+    const parts = {};
+    this.shadowRoot = { querySelector: (selector) => (parts[selector] ||= new Element("div")) };
+    return this.shadowRoot;
+  }
+}
+
+// `translate(message, requestNumber)` answers each translateBatch.
+function loadPage(t, { translate = ok, lang = "" } = {}) {
+  t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: 1_000_000 });
+  const requests = [];
+  const document = new Target();
+  const window = Object.assign(new Target(), { innerHeight: 768, innerWidth: 1024 });
+  const location = { href: "https://example.test/page", hostname: "example.test" };
+  let onMessage;
+  let mutated;
+
+  const html = new Element("html");
+  html.lang = lang;
+  Object.assign(document, {
+    readyState: "complete",
+    hidden: false,
+    visibilityState: "visible",
+    title: "Page",
+    documentElement: html,
+    childNodes: [html],
+    head: html.appendChild(new Element("head")),
+    body: html.appendChild(new Element("body")),
+    createElement: (tagName) => new Element(tagName),
+    createRange: () => ({
+      selectNodeContents() {},
+      detach() {},
+      getClientRects: () => [{ width: 9, height: 9, top: 0, left: 0, right: 9, bottom: 9 }]
+    }),
+    createTreeWalker(root, _show, filter) {
+      const accepted = [];
+      const visit = (node) => {
+        if (node.nodeType === 3 && filter.acceptNode(node) === 1) accepted.push(node);
+        node.childNodes?.forEach(visit);
+      };
+      visit(root);
+      return { nextNode: () => accepted.shift() ?? null };
+    },
+    getElementById: () => null,
+    querySelector: () => null,
+    querySelectorAll: () => []
+  });
+
+  const context = {
+    TextEncoder,
+    Date,
+    Intl,
+    clearInterval,
+    clearTimeout,
+    setInterval,
+    setTimeout,
+    console: { warn() {} },
+    document,
+    window,
+    location,
+    getComputedStyle: () => ({ display: "block", opacity: "1", visibility: "visible" }),
+    matchMedia: () => ({ matches: false }),
+    requestAnimationFrame: (callback) => callback(),
+    NodeFilter: { FILTER_ACCEPT: 1, FILTER_REJECT: 2, SHOW_TEXT: 4 },
+    MutationObserver: class {
+      constructor(callback) {
+        mutated = callback;
+      }
+      observe() {}
+    },
+    browser: {
+      runtime: {
+        onMessage: { addListener: (listener) => (onMessage = listener) },
+        async sendMessage(message) {
+          if (message.type !== "translateBatch") return { ok: true, entries: {} };
+          requests.push({ ...message, cumulativeUsage: { ...message.cumulativeUsage } });
+          return translate(message, requests.length);
+        }
+      }
+    }
+  };
+  vm.runInNewContext(source("content.js"), context, { filename: "WebExtension/content.js" });
+
+  const page = {
+    document,
+    window,
+    location,
+    requests,
+    indicator: () => html.childNodes.find((node) => node.id === "__polylensTranslationIndicator"),
+    status: () => page.indicator().shadowRoot.querySelector(".text").textContent,
+    state: () => onMessage({ type: "getTranslationState" }),
+    usageSent: () => requests.map((request) => request.cumulativeUsage.totalTokens),
+    async translate() {
+      const result = onMessage({
+        type: "translateVisiblePage",
+        targetLang: "FI",
+        scrollTranslationEnabled: true,
+        articleDetectionEnabled: false
+      }).catch((error) => ({ error }));
+      await settle();
+      return result;
+    },
+    addText(value) {
+      const paragraph = document.body.appendChild(new Element("p"));
+      paragraph.appendChild({ nodeType: 3, nodeValue: value, isConnected: true });
+      mutated();
+    },
+    // Lets the scroll debounce (or a longer backoff) run out.
+    async wait(ms = 500) {
+      t.mock.timers.tick(ms);
+      await settle();
+    },
+    async scroll() {
+      document.emit("scroll");
+      await page.wait();
+    },
+    // Resume, Retry and Pause share this button.
+    async clickBar(isTrusted) {
+      const host = page.indicator();
+      document.emit("click", { isTrusted, target: host });
+      host.shadowRoot.querySelector(".pause").emit("click", { isTrusted });
+      await settle();
+    },
+    userClick: () => document.emit("click", { isTrusted: true, target: document.body })
+  };
+  return page;
+}
+
+function ok(message) {
+  return {
+    ok: true,
+    usage: { inputTokens: 50, outputTokens: 50, totalTokens: 100 },
+    translations: message.segments.map(({ id, text }) => ({ id, text: `[FI] ${text}` }))
+  };
+}
+
+const failure = (code) => ({ ok: false, error: { code, message: `${code} happened` } });
+const limit = (message) => ({ ...ok(message), sessionLimitReached: true, message: "limit used" });
+
+// A. Failures -----------------------------------------------------------------
+
+for (const code of [
+  "invalidAPIKey",
+  "missingAPIKey",
+  "chatGPTSignInRequired",
+  "malformedStructuredOutput",
+  "quotaExceeded",
+  "invalidModel",
+  "somethingNew",
+  undefined
+]) {
+  test(`a ${code} failure stops automatic passes until the user retries`, async (t) => {
+    let broken = true;
+    const page = loadPage(t, { translate: (message) => (broken ? failure(code) : ok(message)) });
+    page.addText("Some text");
+    await page.translate();
+
+    for (let i = 0; i < 12; i += 1) {
+      page.addText(`More text ${i}`);
+      await page.wait();
+      await page.scroll();
+    }
+    await page.wait(600_000);
+    await page.scroll();
+
+    assert.equal(page.requests.length, 1);
+    assert.match(page.status(), new RegExp(`Translation failed — ${code} happened`));
+    assert.equal((await page.state()).failed, true, "the popup offers Try Again");
+
+    broken = false;
+    await page.clickBar(true);
+    assert.equal((await page.state()).failed, false);
+    const afterRetry = page.requests.length;
+    assert.ok(afterRetry > 1, "Retry sends a request");
+
+    page.addText("Text after recovery");
+    await page.wait();
+    assert.equal(page.requests.length, afterRetry + 1, "automatic passes run again");
+  });
+}
+
+test("starting again from the popup lifts the stop too", async (t) => {
+  const page = loadPage(t, { translate: (m, n) => (n === 1 ? failure("invalidAPIKey") : ok(m)) });
+  page.addText("Some text");
+  await page.translate();
+  await page.translate();
+  page.addText("More text");
+  await page.wait();
+  assert.equal(page.requests.length, 3);
+});
+
+test("a transient failure gets two backed-off automatic retries, then waits for the user", async (t) => {
+  const page = loadPage(t, { translate: () => failure("rateLimited") });
+  page.addText("Some text");
+  await page.translate();
+
+  await page.scroll();
+  await page.wait(3_000);
+  assert.equal(page.requests.length, 1, "no retry before the backoff ends");
+  assert.match(page.status(), /rateLimited happened/);
+  await page.wait(2_000);
+  assert.equal(page.requests.length, 2);
+
+  await page.scroll();
+  await page.wait(20_000);
+  assert.equal(page.requests.length, 2, "the second backoff is longer");
+  await page.wait(15_000);
+  assert.equal(page.requests.length, 3);
+
+  for (let i = 0; i < 10; i += 1) {
+    await page.scroll();
+    await page.wait(600_000);
+  }
+  assert.equal(page.requests.length, 3);
+
+  await page.clickBar(true);
+  assert.equal(page.requests.length, 4, "the user can still retry");
+});
+
+test("progress restores the automatic retries", async (t) => {
+  const outcomes = ["fail", "fail", "ok", "fail", "fail", "fail"];
+  const page = loadPage(t, {
+    translate: (message, n) => (outcomes[n - 1] === "ok" ? ok(message) : failure("networkFailure"))
+  });
+  page.addText("Some text");
+  await page.translate();
+  for (let i = 0; i < 12; i += 1) {
+    page.addText(`More text ${i}`);
+    await page.wait(60_000);
+  }
+  assert.equal(page.requests.length, outcomes.length);
+});
+
+test("a scroll already waiting when the pass fails doesn't slip past the stop", async (t) => {
+  let answer;
+  const page = loadPage(t, { translate: () => new Promise((resolve) => (answer = resolve)) });
+  page.addText("Some text");
+  page.translate();
+  await settle();
+  page.document.emit("scroll");
+  answer(failure("invalidAPIKey"));
+  await settle();
+  await page.wait();
+  assert.equal(page.requests.length, 1);
+});
+
+test("returning to the tab doesn't retry a pass that failed for good while hidden", async (t) => {
+  let answer;
+  const page = loadPage(t, { translate: () => new Promise((resolve) => (answer = resolve)) });
+  page.addText("Some text");
+  page.translate();
+  await settle();
+  page.document.hidden = true;
+  page.document.emit("visibilitychange");
+  answer(failure("malformedStructuredOutput"));
+  await settle();
+  page.document.hidden = false;
+  page.document.emit("visibilitychange");
+  await page.wait();
+
+  assert.equal(page.requests.length, 1);
+  assert.match(page.status(), /malformedStructuredOutput happened/);
+  assert.equal((await page.state()).failed, true);
+});
+
+test("an unreachable worker still pauses, and Resume tries again", async (t) => {
+  const page = loadPage(t, { translate: (m, n) => (n === 1 ? new Promise(() => {}) : ok(m)) });
+  page.addText("Some text");
+  page.translate();
+  await settle();
+  await page.wait(80_000);
+  assert.equal((await page.state()).paused, true);
+  assert.match(page.status(), /Quit Safari/);
+  await page.scroll();
+  assert.equal(page.requests.length, 1);
+  await page.clickBar(true);
+  assert.equal(page.requests.length, 2);
+});
+
+test("background.js keeps the native error code", async () => {
+  let onMessage;
+  const event = { addListener() {} };
+  const context = {
+    console: { warn() {} },
+    setTimeout: () => 0,
+    browser: {
+      commands: { onCommand: event },
+      runtime: {
+        onMessage: { addListener: (listener) => (onMessage = listener) },
+        sendNativeMessage: async () => failure("invalidAPIKey")
+      }
+    }
+  };
+  vm.runInNewContext(source("background.js"), context);
+  const response = await onMessage({ type: "translateBatch", segments: [] });
+  assert.equal(response.ok, false);
+  assert.equal(response.error.code, "invalidAPIKey");
+  assert.equal(response.error.message, "invalidAPIKey happened");
+});
+
+// B. Sessions -------------------------------------------------------------------
+
+test("a page that keeps rewriting its URL still accumulates usage", async (t) => {
+  const page = loadPage(t);
+  page.addText("Some text");
+  await page.translate();
+  for (let i = 0; i < 3; i += 1) {
+    page.location.href = `https://example.test/page?${i}`;
+    page.window.emit("popstate", { isTrusted: true }); // history.back() looks like this
+    page.document.emit("click", { isTrusted: false, target: page.document.body });
+    page.addText(`More text ${i}`);
+    await page.wait();
+  }
+  assert.deepEqual(page.usageSent(), [0, 100, 200, 300]);
+});
+
+test("following a link inside a single-page app grants one fresh allowance", async (t) => {
+  const page = loadPage(t);
+  page.addText("Some text");
+  await page.translate();
+
+  page.userClick();
+  page.location.href = "https://example.test/next";
+  page.addText("Next page");
+  await page.wait();
+
+  // The site tidies its own URL afterwards: same visit, same allowance.
+  page.location.href = "https://example.test/next?ref=1";
+  page.addText("Rest of the page");
+  await page.wait();
+  assert.deepEqual(page.usageSent(), [0, 0, 100]);
+
+  page.document.emit("keydown", { isTrusted: true, key: "Enter", target: page.document.body });
+  page.location.href = "https://example.test/search";
+  page.addText("Search results");
+  await page.wait();
+  assert.deepEqual(page.usageSent(), [0, 0, 100, 0]);
+});
+
+test("scrolling keys and the Polylens bar don't count as navigating", async (t) => {
+  const page = loadPage(t);
+  page.addText("Some text");
+  await page.translate();
+  page.document.emit("keydown", { isTrusted: true, key: " ", target: page.document.body });
+  page.document.emit("click", { isTrusted: true, target: page.indicator() });
+  page.location.href = "https://example.test/page?2";
+  page.addText("More text");
+  await page.wait();
+  assert.deepEqual(page.usageSent(), [0, 100]);
+});
+
+test("an in-page anchor keeps the session, a hash route starts a new one", async (t) => {
+  const page = loadPage(t);
+  page.addText("Some text");
+  await page.translate();
+
+  page.userClick();
+  page.location.href = "https://example.test/page#section";
+  page.addText("Section");
+  await page.wait();
+  assert.deepEqual(page.usageSent(), [0, 100]);
+
+  for (const route of ["#/inbox", "#!/sent"]) {
+    page.userClick();
+    page.location.href = `https://example.test/page${route}`;
+    page.addText(`Text at ${route}`);
+    await page.wait();
+  }
+  assert.deepEqual(page.usageSent(), [0, 100, 0, 0]);
+});
+
+test("'translate anyway' survives anchors and the page's own URL changes", async (t) => {
+  const page = loadPage(t, { lang: "fi" });
+  page.addText("Eka teksti");
+  assert.equal((await page.translate()).skippedSameLanguage, true);
+  await page.clickBar(true);
+  assert.equal(page.requests.length, 1);
+
+  page.location.href = "https://example.test/page?part=2";
+  page.addText("Toka teksti");
+  await page.wait();
+  assert.equal(page.requests.length, 2);
+
+  page.userClick();
+  page.location.href = "https://example.test/page?part=2#section";
+  page.addText("Kolmas teksti");
+  await page.wait();
+  assert.equal((await page.state()).paused, false);
+  assert.equal(page.requests.length, 3);
+
+  // A page the user opened is checked again.
+  page.location.href = "https://example.test/next";
+  page.addText("Uusi sivu");
+  await page.wait();
+  assert.equal((await page.state()).paused, true);
+  assert.equal(page.requests.length, 3);
+});
+
+// C. Scripted clicks --------------------------------------------------------------
+
+test("only a real click resumes past the token limit", async (t) => {
+  const page = loadPage(t, { translate: (m, n) => (n === 1 ? limit(m) : ok(m)) });
+  page.addText("Some text");
+  await page.translate();
+  assert.equal((await page.state()).paused, true);
+  page.addText("More text");
+
+  await page.clickBar(false);
+  await page.wait();
+  assert.equal((await page.state()).paused, true);
+  assert.equal(page.requests.length, 1);
+
+  await page.clickBar(true);
+  assert.equal((await page.state()).paused, false);
+  assert.deepEqual(page.usageSent(), [0, 0]);
+
+  // That click bought one allowance, not another for the next URL change.
+  page.location.href = "https://example.test/page?2";
+  page.addText("Even more text");
+  await page.wait();
+  assert.deepEqual(page.usageSent(), [0, 0, 100]);
+});
+
+test("only a real click retries a failed pass", async (t) => {
+  const page = loadPage(t, { translate: () => failure("invalidAPIKey") });
+  page.addText("Some text");
+  await page.translate();
+  await page.clickBar(false);
+  assert.equal(page.requests.length, 1);
+  await page.clickBar(true);
+  assert.equal(page.requests.length, 2);
+});
