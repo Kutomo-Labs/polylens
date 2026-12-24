@@ -75,6 +75,9 @@
   // on session reset so a new page re-checks.
   let languageSkipOverridden = false;
   let translating = false;
+  // The pass that owns the page, or null. A pass that finds another value here
+  // after an await is obsolete and must not touch the page, cache, or run state.
+  let activeRun = null;
   let rerunAfterTranslation = false;
   let scrollTimer = null;
   let targetLang = "EN-US";
@@ -1412,8 +1415,36 @@
     }
   }
 
+  // Make the current pass obsolete and release everything it held, so the next
+  // one can start without waiting for its requests. Those can't be aborted;
+  // their results (and the usage they report) are dropped when they arrive.
+  function abandonActiveRun() {
+    activeRun = null;
+    translating = false;
+    rerunAfterTranslation = false;
+    pendingNodeIds.clear();
+    clearTranslationVisuals();
+  }
+
+  // Call before adopting a message's settings. A pass keeps the language and
+  // scope it started with, so changing either abandons it. A start with the
+  // same settings joins the running pass instead: restarting would pay again
+  // for the requests in flight.
+  function abandonRunIfSettingsChange(message) {
+    const languageChanged = (message.targetLang || targetLang) !== targetLang;
+    const scopeChanged = (message.articleDetectionEnabled ?? articleDetectionEnabled) !== articleDetectionEnabled;
+    if (languageChanged || scopeChanged) {
+      abandonActiveRun();
+    }
+    if (languageChanged) {
+      // Text already in the old language must be collected again.
+      restoreTranslatedNodes();
+    }
+  }
+
   function cancelTranslation() {
     translationCancelled = true;
+    abandonActiveRun();
     enabled = false;
     paused = true;
     showingOriginals = false;
@@ -2102,9 +2133,38 @@
       return { translatedCount: 0, paused: true, skippedSameLanguage: true };
     }
 
+    // Claim the run before the first await, or a second pass (or Restore) could
+    // slip in while the cache loads.
+    const run = { targetLang };
+    activeRun = run;
+    translating = true;
+    try {
+      return await runTranslationPass(run);
+    } finally {
+      // An abandoned run no longer owns any of this state.
+      if (activeRun === run) {
+        activeRun = null;
+        translating = false;
+        pendingNodeIds.clear();
+        if (rerunAfterTranslation && enabled && !paused && !translationCancelled && scrollTranslationEnabled) {
+          rerunAfterTranslation = false;
+          scheduleScrollTranslation();
+        }
+      }
+    }
+  }
+
+  // The body of one pass. Only translateVisible calls it, after claiming `run`.
+  async function runTranslationPass(run) {
     lastPassFailed = false;
     showIndicator("Finding text to translate");
     await ensurePersistedCacheLoaded();
+    if (activeRun !== run) {
+      return { translatedCount: 0, cancelled: true };
+    }
+    if (paused) {
+      return { translatedCount: 0, paused: true };
+    }
     const { segments, cachedCount } = collectVisibleSegments();
     if (!articleScopeRoot) {
       showIndicator("Translating visible text");
@@ -2126,7 +2186,6 @@
       }
     }
 
-    translating = true;
     for (const segment of segments) {
       for (const id of segmentNodeIds(segment)) {
         pendingNodeIds.add(id);
@@ -2167,7 +2226,7 @@
         response = await sendMessageWithDeadline({
           type: "translateBatch",
           segments: chunk.map(({ id, text }) => ({ id, text })),
-          targetLang,
+          targetLang: run.targetLang,
           sessionId,
           cumulativeUsage: sessionUsage,
           pageContext
@@ -2176,19 +2235,16 @@
         clearChunkInFlight(inFlight);
       }
 
+      if (activeRun !== run) {
+        return;
+      }
+
       if (!response?.ok) {
         throw new Error(response?.error?.message || "Translation failed.");
       }
 
-      if (translationCancelled) {
-        stopReason = "cancelled";
-        return;
-      }
-
       if (response.sessionLimitReached && (!response.translations || response.translations.length === 0)) {
-        if (stopReason !== "cancelled") {
-          stopReason = "limit";
-        }
+        stopReason = "limit";
         limitMessage = limitMessage || response.message || defaultLimitMessage;
         return;
       }
@@ -2228,8 +2284,7 @@
 
     try {
       await runWithConcurrency(chunkBatches, translateConcurrency, () => {
-        if (translationCancelled) {
-          stopReason = "cancelled";
+        if (activeRun !== run) {
           return false;
         }
         if (pageIsHidden()) {
@@ -2242,9 +2297,8 @@
         return !stopReason;
       }, runChunk);
 
-      if (translationCancelled || stopReason === "cancelled") {
-        hideIndicator(0);
-        return { translatedCount: translatedCount + cachedCount, cancelled: true, usage: sessionUsage };
+      if (activeRun !== run) {
+        return { translatedCount: translatedCount + cachedCount, cancelled: true };
       }
 
       if (stopReason === "limit") {
@@ -2274,12 +2328,11 @@
       showIndicator(scrollTranslationEnabled ? "Translation active" : "Translation complete", "done");
       return { translatedCount: translatedCount + cachedCount, usage: sessionUsage };
     } catch (error) {
+      if (activeRun !== run) {
+        return { translatedCount: translatedCount + cachedCount, cancelled: true };
+      }
       rerunAfterTranslation = false;
       hideFilament(0);
-      if (translationCancelled) {
-        hideIndicator(0);
-        return { translatedCount: translatedCount + cachedCount, cancelled: true, usage: sessionUsage };
-      }
       if (error?.code === "workerUnreachable") {
         // Pause rather than just erroring: scroll/mutation passes would
         // otherwise re-trigger into the same dead worker, hang for another
@@ -2296,17 +2349,6 @@
         : "Translation failed";
       showIndicator(indicatorLabel, "error", { title: detail || "Translation failed" });
       throw error;
-    } finally {
-      for (const segment of segments) {
-        for (const id of segmentNodeIds(segment)) {
-          pendingNodeIds.delete(id);
-        }
-      }
-      translating = false;
-      if (rerunAfterTranslation && enabled && !paused && !translationCancelled && scrollTranslationEnabled) {
-        rerunAfterTranslation = false;
-        scheduleScrollTranslation();
-      }
     }
   }
 
@@ -2339,6 +2381,7 @@
 
   function restoreOriginals() {
     translationCancelled = true;
+    abandonActiveRun();
     showingOriginals = false;
     rerunAfterTranslation = false;
     restoreTranslatedNodes();
@@ -2367,6 +2410,7 @@
   }
 
   function configureTranslation(message) {
+    abandonRunIfSettingsChange(message);
     translationCancelled = false;
     showingOriginals = false;
     targetLang = message.targetLang || targetLang;
@@ -2489,6 +2533,7 @@
         }
         return Promise.resolve({ paused: true });
       case "resumeScrollTranslation":
+        abandonRunIfSettingsChange(message);
         translationCancelled = false;
         showingOriginals = false;
         enabled = true;
