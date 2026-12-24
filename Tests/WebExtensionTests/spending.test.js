@@ -632,6 +632,104 @@ test("background.js keeps the native error code", async () => {
   assert.equal(response.error.message, "invalidAPIKey happened");
 });
 
+// Texts the provider leaves out ---------------------------------------------------
+
+const timesAsked = (page, wanted) =>
+  page.requests.filter(({ segments }) => segments.some(({ text }) => text === wanted)).length;
+// Answers that never contain "Odd": returned empty, or dropped. Like the native
+// clients, dropping everything is an error, not a successful answer.
+const withoutOdd = (how) => (message) => {
+  const answer = ok(message);
+  const isOdd = ({ text }) => text === "[FI] Odd";
+  answer.translations = how === "empty"
+    ? answer.translations.map((item) => (isOdd(item) ? { ...item, text: "" } : item))
+    : answer.translations.filter((item) => !isOdd(item));
+  return answer.translations.length > 0 ? answer : failure("malformedStructuredOutput");
+};
+
+test("a paragraph always answered with empty text is asked for three times", async (t) => {
+  const page = loadPage(t, { translate: withoutOdd("empty") });
+  page.addText("Odd");
+  await page.translate();
+  for (let i = 0; i < 12; i += 1) await page.scroll();
+  assert.equal(page.requests.length, 3);
+  assert.equal(page.status(), "Translation active");
+  assert.equal((await page.state()).failed, false);
+
+  page.addText("Normal");
+  await page.wait();
+  assert.equal(page.requests.length, 4, "other text is still translated");
+  assert.equal(timesAsked(page, "Odd"), 3);
+});
+
+test("a segment always dropped beside others is asked for three times", async (t) => {
+  const page = loadPage(t, { translate: withoutOdd("dropped") });
+  page.addText("Odd");
+  page.addText("Neighbour");
+  await page.translate();
+  for (let i = 0; i < 8; i += 1) {
+    page.addText(`Neighbour ${i}`);
+    await page.wait();
+  }
+  assert.equal(timesAsked(page, "Odd"), 3);
+  assert.equal(timesAsked(page, "Neighbour 7"), 1);
+  assert.equal((await page.state()).failed, false);
+});
+
+test("the follow-up pass on a static page counts as asking", async (t) => {
+  const page = loadPage(t, { translate: withoutOdd("empty") });
+  page.addText("Odd");
+  page.addText("Neighbour");
+  await page.translate();
+  await page.wait();
+  assert.equal(timesAsked(page, "Odd"), 2);
+  for (let i = 0; i < 5; i += 1) await page.scroll();
+  assert.equal(timesAsked(page, "Odd"), 3);
+});
+
+for (const [name, act, asked] of [
+  ["a start", (page) => page.translate(), 6],
+  ["Resume", async (page) => {
+    await page.clickBar(true); // pause
+    await page.clickBar(true); // resume
+  }, 6],
+  ["following a link", async (page) => {
+    page.userClick();
+    page.location.href = "https://example.test/next";
+  }, 6],
+  ["the page changing its own URL", async (page) => {
+    page.location.href = "https://example.test/next";
+  }, 3]
+]) {
+  test(`${name} ${asked === 6 ? "asks" : "doesn't ask"} again for a text left out before`, async (t) => {
+    const page = loadPage(t, { translate: withoutOdd("empty") });
+    page.addText("Odd");
+    await page.translate();
+    for (let i = 0; i < 5; i += 1) await page.scroll();
+    assert.equal(timesAsked(page, "Odd"), 3);
+
+    await act(page);
+    for (let i = 0; i < 5; i += 1) {
+      page.addText(`More text ${i}`);
+      await page.wait();
+    }
+    assert.equal(timesAsked(page, "Odd"), asked);
+  });
+}
+
+test("failed requests don't count as leaving a text out", async (t) => {
+  const page = loadPage(t, {
+    translate: (m, n) => (n <= 2 ? failure("networkFailure") : withoutOdd("empty")(m))
+  });
+  page.addText("Odd");
+  await page.translate();
+  for (let i = 0; i < 8; i += 1) {
+    page.document.emit("scroll");
+    await page.wait(60_000);
+  }
+  assert.equal(timesAsked(page, "Odd"), 5);
+});
+
 // B. Sessions -------------------------------------------------------------------
 
 test("a page that keeps rewriting its URL still accumulates usage", async (t) => {

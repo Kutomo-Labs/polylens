@@ -56,6 +56,9 @@
   // Successful passes don't refill it, or a page alternating the two could go on
   // forever. Enough for a long read on a poor connection.
   const FAILED_PASS_BUDGET = 10;
+  // How often a text is sent in all if successful answers keep leaving it out or
+  // empty. After that it stays in its own language.
+  const MAX_UNANSWERED_REQUESTS = 3;
   const INDICATOR_COLLAPSE_MS = 3000;
   // Longer when the user opened the bar: they need time to pick a control.
   const INDICATOR_REOPENED_COLLAPSE_MS = 8000;
@@ -158,6 +161,8 @@
   const translatedNodeIds = new Set();
   const pendingNodeIds = new Set();
   const translationCache = new Map();
+  // Successful requests that came back without this text, by cache key.
+  const unansweredRequests = new Map();
   let persistedCacheLoaded = false;
   let persistedCacheLoad = null;
 
@@ -230,6 +235,7 @@
     sessionUsage = emptyUsage();
     userInputSinceAllowance = false;
     failedPassesLeft = FAILED_PASS_BUDGET;
+    unansweredRequests.clear();
     limitReached = false;
     lastPassFailed = false;
     dismissedMessage = null;
@@ -2062,6 +2068,9 @@
             cachedCount += applySource(source, cached);
             continue;
           }
+          if (unansweredRequests.get(source.cacheKey) >= MAX_UNANSWERED_REQUESTS) {
+            continue;
+          }
           segments.push(source);
         }
       }
@@ -2271,6 +2280,14 @@
         sessionUsage.totalTokens += response.usage.totalTokens || 0;
       }
 
+      // Go by what the provider returned, not by what can still be applied.
+      const answeredIds = new Set((response.translations || []).filter(({ text }) => text).map(({ id }) => id));
+      for (const segment of chunk) {
+        if (!answeredIds.has(segment.id)) {
+          unansweredRequests.set(segment.cacheKey, (unansweredRequests.get(segment.cacheKey) || 0) + 1);
+        }
+      }
+
       const persistEntries = {};
       for (const translation of response.translations || []) {
         const source = chunk.find((segment) => segment.id === translation.id);
@@ -2399,6 +2416,7 @@
     waitingStart = null;
     failedPasses = 0;
     failedPassesLeft = FAILED_PASS_BUDGET;
+    unansweredRequests.clear();
     nextAutoPassAt = 0;
   }
 
