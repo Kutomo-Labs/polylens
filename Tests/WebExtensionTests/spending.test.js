@@ -48,6 +48,9 @@ class Element extends Target {
     children.forEach((child) => this.appendChild(child));
   }
   remove() {}
+  getRootNode() {
+    return this.parentElement?.getRootNode() ?? this;
+  }
   setAttribute(name, value) {
     this.attributes[name] = value;
   }
@@ -70,6 +73,22 @@ class Element extends Target {
     const parts = {};
     this.shadowRoot = { querySelector: (selector) => (parts[selector] ||= new Element("div")) };
     return this.shadowRoot;
+  }
+}
+
+class Text {
+  nodeType = 3;
+  isConnected = true;
+  parentElement = null;
+  constructor(value) {
+    this.nodeValue = value;
+  }
+  getRootNode() {
+    return this.parentElement.getRootNode();
+  }
+  // Every paragraph here is a single node, so nothing is ever out of order.
+  compareDocumentPosition() {
+    return 4;
   }
 }
 
@@ -102,13 +121,24 @@ function loadPage(t, { translate = ok, lang = "" } = {}) {
       getClientRects: () => [{ width: 9, height: 9, top: 0, left: 0, right: 9, bottom: 9 }]
     }),
     createTreeWalker(root, _show, filter) {
-      const accepted = [];
-      const visit = (node) => {
-        if (node.nodeType === 3 && filter.acceptNode(node) === 1) accepted.push(node);
-        node.childNodes?.forEach(visit);
-      };
+      const all = [];
+      const visit = (node) => node.nodeType === 3 ? all.push(node) : node.childNodes?.forEach(visit);
       visit(root);
-      return { nextNode: () => accepted.shift() ?? null };
+      return {
+        currentNode: root,
+        nextNode() {
+          const next = all.slice(all.indexOf(this.currentNode) + 1)
+            .find((node) => !filter || filter.acceptNode(node) === 1);
+          if (next) this.currentNode = next;
+          return next || null;
+        },
+        previousNode() {
+          const previous = all.slice(0, Math.max(all.indexOf(this.currentNode), 0)).reverse()
+            .find((node) => !filter || filter.acceptNode(node) === 1);
+          if (previous) this.currentNode = previous;
+          return previous || null;
+        }
+      };
     },
     getElementById: () => null,
     querySelector: () => null,
@@ -130,6 +160,7 @@ function loadPage(t, { translate = ok, lang = "" } = {}) {
     getComputedStyle: () => ({ display: "block", opacity: "1", visibility: "visible" }),
     matchMedia: () => ({ matches: false }),
     requestAnimationFrame: (callback) => (page.holdFrames ? frames.push(callback) : callback()),
+    Node: { ELEMENT_NODE: 1, TEXT_NODE: 3, DOCUMENT_POSITION_FOLLOWING: 4 },
     NodeFilter: { FILTER_ACCEPT: 1, FILTER_REJECT: 2, SHOW_TEXT: 4 },
     MutationObserver: class {
       constructor(callback) {
@@ -178,8 +209,8 @@ function loadPage(t, { translate = ok, lang = "" } = {}) {
     },
     addText(value) {
       const paragraph = document.body.appendChild(new Element("p"));
-      paragraph.appendChild({ nodeType: 3, nodeValue: value, isConnected: true });
-      mutated();
+      paragraph.appendChild(new Text(value));
+      mutated([{ type: "childList", target: document.body, addedNodes: [paragraph], removedNodes: [] }]);
     },
     // Lets the scroll debounce (or a longer backoff) run out.
     async wait(ms = 500) {

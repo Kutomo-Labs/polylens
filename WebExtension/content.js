@@ -64,6 +64,15 @@
   const INDICATOR_COLLAPSE_MS = 3000;
   // Longer when the user opened the bar: they need time to pick a control.
   const INDICATOR_REOPENED_COLLAPSE_MS = 8000;
+  // A place on the page the site keeps rewriting (a clock, a live counter) is
+  // retranslated right away this many times. After that its text must stay put
+  // for a while first, and the wait doubles with every further edit.
+  const SITE_EDITS_BEFORE_WAIT = 5;
+  const SITE_EDIT_WAIT_MS = 5_000;
+  const SITE_EDIT_MAX_WAIT_MS = 120_000;
+  // How many text nodes to look past for the paragraph around newly added text.
+  // Whatever lies further away is left to the next pass.
+  const BORDER_SEARCH_LIMIT = 20;
   const MAX_CACHE_ENTRIES = 2000;
   const ARTICLE_TEXT_THRESHOLD = 500;
   const INDICATOR_HOST_ID = "__polylensTranslationIndicator";
@@ -102,6 +111,7 @@
   let activeRun = null;
   let rerunAfterTranslation = false;
   let scrollTimer = null;
+  let settleTimer = null;
   let targetLang = "EN-US";
   let scrollTranslationEnabled = true;
   let articleDetectionEnabled = true;
@@ -161,6 +171,19 @@
 
   const originalTextByNode = new WeakMap();
   const translatedTextByNode = new WeakMap();
+  // What Polylens itself last left in a translated node. Any other value means
+  // the site has changed the text since.
+  const writtenTextByNode = new WeakMap();
+  // The segment a translated node was part of, with all its other nodes.
+  const unitByNode = new WeakMap();
+  // Blanked nodes taken out of their element with nothing put in their place,
+  // and that element. See isBrokenUp.
+  const emptiedParentByNode = new WeakMap();
+  // How often the site has rewritten a piece of text: one record per collected
+  // segment, shared by its nodes. A block also lists the records of its segments,
+  // so text that replaces lost nodes carries on their count. See trackSiteEdits.
+  let siteEditsByNode = new WeakMap();
+  let siteEditsByBlock = new WeakMap();
   const idByNode = new WeakMap();
   const nodeById = new Map();
   const translatedNodeIds = new Set();
@@ -247,6 +270,11 @@
     articleScopeRoot = null;
     articleScopeResolved = false;
     languageSkipOverridden = false;
+    // Apps reuse text nodes from page to page, and a user who asks again wants
+    // everything translated now, so earlier edits stop counting.
+    siteEditsByNode = new WeakMap();
+    siteEditsByBlock = new WeakMap();
+    clearTimeout(settleTimer);
     translationCache.clear();
     // Re-arm the persisted-cache preload so an SPA navigation (same script,
     // new "page") pulls prior translations back into the fresh local cache.
@@ -334,14 +362,228 @@
     translatedTextByNode.set(node, displayText);
     translatedNodeIds.add(id);
     if (showingOriginals) {
-      const original = originalTextByNode.get(node);
-      if (original !== undefined) {
-        node.nodeValue = original;
-      }
+      // applySource has checked that the node still holds its original.
+      writtenTextByNode.set(node, node.nodeValue);
       return;
     }
-    node.nodeValue = displayText;
+    setNodeText(node, displayText);
     flashTranslatedNode(node);
+  }
+
+  function setNodeText(node, value) {
+    writtenTextByNode.set(node, value);
+    if (node.nodeValue !== value) {
+      node.nodeValue = value;
+    }
+  }
+
+  function isEditedBySite(node) {
+    return translatedNodeIds.has(idByNode.get(node)) &&
+      node.nodeValue !== writtenTextByNode.get(node);
+  }
+
+  // The node's text as the site last set it, seen through Polylens's own writes.
+  function siteText(node) {
+    return translatedNodeIds.has(idByNode.get(node)) && !isEditedBySite(node)
+      ? originalTextByNode.get(node)
+      : node.nodeValue;
+  }
+
+  function blockOrRoot(node) {
+    return nearestBlockAncestor(node) || node.getRootNode();
+  }
+
+  function textNodesIn(node) {
+    return node.nodeType === Node.TEXT_NODE ? [node] : Array.from(node.childNodes).flatMap(textNodesIn);
+  }
+
+  // Every text node from the first to the last of these, in document order.
+  function textNodesAcross(nodes) {
+    const walker = document.createTreeWalker(blockOrRoot(nodes[0]), NodeFilter.SHOW_TEXT);
+    const found = [nodes[0]];
+    walker.currentNode = nodes[0];
+    while (walker.currentNode !== nodes[nodes.length - 1] && walker.nextNode()) {
+      found.push(walker.currentNode);
+    }
+    return found;
+  }
+
+  // The nodes of a segment no longer sit together in one block in the same
+  // order: the site replaced, removed or moved part of a paragraph, or put new
+  // text between its parts. Removing or moving all of it is fine.
+  //
+  // So is losing a node that Polylens blanked: `normalize()` removes those, and
+  // giving up the paragraph would then lose their words. The site may also have
+  // emptied that element on purpose, which looks the same. The translation stays
+  // until new text appears there, and the node is never put back.
+  function isBrokenUp(source) {
+    const members = segmentHighlightNodes(source);
+    const nodes = members.filter((node) => node.isConnected);
+    if (nodes.length === 0) {
+      return false;
+    }
+    const block = blockOrRoot(nodes[0]);
+    const isNewText = (node) => node.nodeValue.trim() && !source.nearbyNodes.has(node) &&
+      blockOrRoot(node) === block && !shouldSkipElement(node.parentElement);
+    const isMissing = (node) => {
+      const parent = emptiedParentByNode.get(node);
+      return !parent?.isConnected || (parent !== block && textNodesIn(parent).some(isNewText));
+    };
+    return members.some((node) => (node.isConnected ? blockOrRoot(node) !== block : isMissing(node))) ||
+      nodes.some((node, i) => i > 0 &&
+        !(nodes[i - 1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)) ||
+      textNodesAcross(nodes).some(isNewText);
+  }
+
+  // Drop a node's translation. The original goes back only if the node still
+  // holds what Polylens wrote; otherwise the site's newer text stays.
+  function forgetTranslation(node) {
+    if (!translatedNodeIds.has(idByNode.get(node))) {
+      return;
+    }
+    if (!isEditedBySite(node)) {
+      setNodeText(node, originalTextByNode.get(node));
+    }
+    translatedTextByNode.delete(node);
+    writtenTextByNode.delete(node);
+    unitByNode.delete(node);
+    translatedNodeIds.delete(idByNode.get(node));
+  }
+
+  // When the site changes one node of a translated paragraph, or takes the
+  // paragraph apart, give up all of it: its other nodes (some deliberately blank)
+  // get their originals back, so the page reads as the site means it to and the
+  // next pass collects the current text where it now is.
+  function releaseEditedNodes(nodes = Array.from(translatedNodeIds, (id) => nodeById.get(id))) {
+    const checkedUnits = new Set();
+    for (const node of nodes) {
+      const unit = unitByNode.get(node);
+      if (unit && (isEditedBySite(node) || (!checkedUnits.has(unit) && isBrokenUp(unit)))) {
+        const edits = siteEditsByNode.get(node);
+        if (edits) {
+          edits.released = true;
+        }
+        segmentHighlightNodes(unit).forEach(forgetTranslation);
+      }
+      checkedUnits.add(unit);
+    }
+  }
+
+  // The closest text node of the same block, in one direction, that belongs to a
+  // translated segment or is new itself (and so does its own search from there).
+  function borderingNode(node, direction, newNodes) {
+    const block = blockOrRoot(node);
+    const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+    walker.currentNode = node;
+    for (let i = 0; i < BORDER_SEARCH_LIMIT && walker[direction](); i += 1) {
+      const found = walker.currentNode;
+      if ((unitByNode.has(found) || newNodes.has(found)) && blockOrRoot(found) === block) {
+        return found;
+      }
+    }
+    return null;
+  }
+
+  // The text nodes whose paragraphs these mutation records may have changed. New
+  // text only concerns the paragraph it landed in, so this looks at what borders
+  // it: a transcript or feed can append to one huge block all the time.
+  function textTouchedBy(records) {
+    const touched = [];
+    const newNodes = new Set();
+    for (const { type, target, addedNodes, removedNodes } of records) {
+      if (type === "characterData") {
+        touched.push(target);
+        // Possibly a blank placeholder that now has text.
+        if (!unitByNode.has(target) && target.nodeValue.trim()) {
+          newNodes.add(target);
+        }
+        continue;
+      }
+      for (const node of removedNodes) {
+        if (addedNodes.length === 0 && !node.parentNode && node.nodeValue === "" && writtenTextByNode.get(node) === "") {
+          emptiedParentByNode.set(node, target);
+        } else {
+          emptiedParentByNode.delete(node);
+        }
+        touched.push(node);
+      }
+      for (const node of Array.from(addedNodes).flatMap(textNodesIn)) {
+        if (node.nodeValue.trim()) {
+          newNodes.add(node);
+        }
+      }
+    }
+    for (const node of newNodes) {
+      touched.push(node);
+      // Next to the outer end of a segment is outside it; anywhere else is inside.
+      const before = borderingNode(node, "previousNode", newNodes);
+      if (before && before !== unitByNode.get(before)?.lastNode) {
+        touched.push(before);
+      }
+      const after = borderingNode(node, "nextNode", newNodes);
+      if (after && after !== unitByNode.get(after)?.firstNode) {
+        touched.push(after);
+      }
+    }
+    return touched.flatMap(textNodesIn);
+  }
+
+  function mostEdited(records) {
+    return records.reduce((most, edits) => (most && most.count > edits.count ? most : edits), null);
+  }
+
+  // Called for every collected segment. Counts an edit when its nodes were last
+  // seen with other text or had their translation released, and when it consists
+  // of new nodes in a block that some have left: the block's element is what
+  // stays when a site rewrites its content. `lostByBlock` lives for one pass, so
+  // that all new segments of a block see the same loss.
+  function trackSiteEdits(source, lostByBlock) {
+    const nodes = segmentHighlightNodes(source);
+    const block = blockOrRoot(nodes[0]);
+    const known = siteEditsByBlock.get(block) || new Set();
+    siteEditsByBlock.set(block, known);
+    if (!lostByBlock.has(block)) {
+      const lost = [...known].filter((edits) => edits.nodes.some(
+        (node) => !node.isConnected || blockOrRoot(node) !== block
+      ));
+      lost.forEach((edits) => known.delete(edits));
+      lostByBlock.set(block, mostEdited(lost));
+      if (lost.length > 0) {
+        known.add(mostEdited(lost));
+      }
+    }
+
+    const own = mostEdited(nodes.map((node) => siteEditsByNode.get(node)).filter(Boolean));
+    if (own && !own.released && own.text === source.text) {
+      return own;
+    }
+    const previous = own || lostByBlock.get(block);
+    const edits = { nodes, text: source.text, count: 0, changedAt: 0, reverted: false, released: false };
+    if (previous) {
+      // Text that stayed put this long is not live text; start over.
+      const settled = !previous.reverted && Date.now() - previous.changedAt > SITE_EDIT_MAX_WAIT_MS;
+      edits.count = settled ? 1 : previous.count + 1;
+      edits.changedAt = Date.now();
+      // Same text as before: the site undid the translation, and translating it
+      // again would only continue the tug-of-war.
+      edits.reverted = previous.text === source.text;
+    }
+    for (const node of nodes) {
+      known.delete(siteEditsByNode.get(node));
+      siteEditsByNode.set(node, edits);
+    }
+    known.add(edits);
+    return edits;
+  }
+
+  // The time from which a segment may be translated. Text with a cached
+  // translation costs nothing, so it only waits when the site keeps undoing it.
+  function segmentReadyAt(edits, isCached) {
+    if (edits.count <= SITE_EDITS_BEFORE_WAIT || (isCached && !edits.reverted)) {
+      return 0;
+    }
+    const wait = SITE_EDIT_WAIT_MS * 2 ** (edits.count - SITE_EDITS_BEFORE_WAIT - 1);
+    return edits.changedAt + Math.min(wait, SITE_EDIT_MAX_WAIT_MS);
   }
 
   // Distribute one translation across a block segment's member text nodes (see
@@ -485,6 +727,7 @@
       for (const node of part.nodes) {
         const id = nodeId(node);
         translatedTextByNode.set(node, node.nodeValue || "");
+        writtenTextByNode.set(node, node.nodeValue || "");
         translatedNodeIds.add(id);
       }
     }
@@ -505,6 +748,19 @@
   }
 
   function applySource(source, translatedText) {
+    const nodes = segmentHighlightNodes(source);
+    if (isBrokenUp(source) || nodes.some((node, i) => siteText(node) !== source.originals[i])) {
+      // The site changed the paragraph while its translation was on the way.
+      // Leave the new text alone and let a follow-up pass collect it.
+      rerunAfterTranslation = true;
+      return 0;
+    }
+    source.firstNode = nodes[0];
+    source.lastNode = nodes[nodes.length - 1];
+    nodes.forEach((node, i) => {
+      originalTextByNode.set(node, source.originals[i]);
+      unitByNode.set(node, source);
+    });
     if (source.members.kind === "template") {
       return applyTemplateSegment(source, translatedText);
     }
@@ -1432,18 +1688,14 @@
   }
 
   function restoreTranslatedNodes() {
-    for (const [id, node] of nodeById.entries()) {
-      const original = originalTextByNode.get(node);
-      if (original !== undefined) {
-        node.nodeValue = original;
-      }
-      translatedTextByNode.delete(node);
-      translatedNodeIds.delete(id);
-      pendingNodeIds.delete(id);
+    for (const id of translatedNodeIds) {
+      forgetTranslation(nodeById.get(id));
     }
+    pendingNodeIds.clear();
   }
 
   function applyTranslatedDisplayMode() {
+    releaseEditedNodes();
     for (const id of translatedNodeIds) {
       const node = nodeById.get(id);
       if (!node) {
@@ -1452,7 +1704,7 @@
 
       const text = showingOriginals ? originalTextByNode.get(node) : translatedTextByNode.get(node);
       if (text !== undefined) {
-        node.nodeValue = text;
+        setNodeText(node, text);
       }
     }
   }
@@ -1488,25 +1740,8 @@
       abandonActiveRun();
     }
     if (languageChanged) {
-      releaseTranslatedNodes();
-    }
-  }
-
-  // Let the next pass collect text already in the old language again. Unlike
-  // Restore, this puts an original back only where the node still shows what
-  // Polylens wrote (a blanked member of a merged block included). Any other
-  // text is newer and the site's own: it stays, and its outdated original is
-  // forgotten so the next pass records the current one.
-  function releaseTranslatedNodes() {
-    for (const [id, node] of nodeById.entries()) {
-      const original = originalTextByNode.get(node);
-      if (translatedNodeIds.has(id) && original !== undefined && node.nodeValue === translatedTextByNode.get(node)) {
-        node.nodeValue = original;
-      } else if (node.nodeValue !== original) {
-        originalTextByNode.delete(node);
-      }
-      translatedTextByNode.delete(node);
-      translatedNodeIds.delete(id);
+      // Text already in the old language must be collected again.
+      restoreTranslatedNodes();
     }
   }
 
@@ -1530,6 +1765,7 @@
     pausedByDismissal = false;
     rerunAfterTranslation = false;
     clearTimeout(scrollTimer);
+    clearTimeout(settleTimer);
     pendingNodeIds.clear();
     showIndicator(message, "paused");
   }
@@ -1899,12 +2135,8 @@
     const ids = new Array(nodes.length);
     let raw = "";
     for (let i = 0; i < nodes.length; i += 1) {
-      const value = nodes[i].nodeValue || "";
-      if (!originalTextByNode.has(nodes[i])) {
-        originalTextByNode.set(nodes[i], value);
-      }
       ids[i] = nodeId(nodes[i]);
-      raw += value;
+      raw += nodes[i].nodeValue || "";
     }
 
     const text = raw.trim();
@@ -1922,6 +2154,7 @@
       leading: raw.match(/^\s*/)?.[0] || "",
       trailing: raw.match(/\s*$/)?.[0] || "",
       cacheKey: cacheKey(text),
+      originals: nodes.map((node) => node.nodeValue),
       members: {
         nodes,
         ids,
@@ -2004,9 +2237,6 @@
     const freeIds = [];
     for (const part of parts) {
       for (const node of part.nodes) {
-        if (!originalTextByNode.has(node)) {
-          originalTextByNode.set(node, node.nodeValue || "");
-        }
         raw += node.nodeValue || "";
       }
       if (part.type === "text") {
@@ -2037,6 +2267,7 @@
       leading: "",
       trailing: "",
       cacheKey: cacheKey(text),
+      originals: parts.flatMap((part) => part.nodes.map((node) => node.nodeValue)),
       members: { kind: "template", parts, freeIds }
     };
   }
@@ -2068,6 +2299,9 @@
   function collectVisibleSegments() {
     const segments = [];
     let cachedCount = 0;
+    let nextReadyAt = Infinity;
+    const lostByBlock = new Map();
+    releaseEditedNodes();
     const roots = collectRoots(translationRoot());
 
     for (const root of roots) {
@@ -2115,7 +2349,16 @@
         }
 
         for (const source of groupSources) {
+          // Blank ones are left out, unless Polylens blanked them: once they get
+          // text, that text is new.
+          source.nearbyNodes = new Set(textNodesAcross(segmentHighlightNodes(source))
+            .filter((node) => node.nodeValue.trim() || unitByNode.has(node)));
           const cached = translationCache.get(source.cacheKey);
+          const readyAt = segmentReadyAt(trackSiteEdits(source, lostByBlock), Boolean(cached));
+          if (readyAt > Date.now()) {
+            nextReadyAt = Math.min(nextReadyAt, readyAt);
+            continue;
+          }
           if (cached) {
             cachedCount += applySource(source, cached);
             continue;
@@ -2128,6 +2371,10 @@
       }
     }
 
+    clearTimeout(settleTimer);
+    if (nextReadyAt < Infinity) {
+      settleTimer = setTimeout(scheduleScrollTranslation, nextReadyAt - Date.now());
+    }
     return { segments, cachedCount };
   }
 
@@ -2582,6 +2829,7 @@
     const joinsActiveRun = activeRun !== null;
     translationCancelled = false;
     showingOriginals = false;
+    applyTranslatedDisplayMode();
     targetLang = message.targetLang || targetLang;
     scrollTranslationEnabled = message.scrollTranslationEnabled ?? scrollTranslationEnabled;
     articleDetectionEnabled = message.articleDetectionEnabled ?? articleDetectionEnabled;
@@ -2634,7 +2882,13 @@
     }
   });
 
-  const mutationObserver = new MutationObserver(() => {
+  const mutationObserver = new MutationObserver((records) => {
+    // Before the page repaints, and even while paused: a paragraph must never
+    // show its old translation next to the site's new text. Polylens's own
+    // writes end up here too, but match what it remembers writing.
+    if (translatedNodeIds.size > 0) {
+      releaseEditedNodes(textTouchedBy(records));
+    }
     if (!enabled || paused) {
       return;
     }
@@ -2721,6 +2975,7 @@
         abandonRunIfSettingsChange(message);
         translationCancelled = false;
         showingOriginals = false;
+        applyTranslatedDisplayMode();
         enabled = true;
         paused = false;
         {

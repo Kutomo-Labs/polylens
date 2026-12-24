@@ -21,6 +21,17 @@ class FakeNode {
   getRootNode() {
     return this.parentElement ? this.parentElement.getRootNode() : this;
   }
+
+  // Only answers "preceding or following?", for nodes in the same tree.
+  compareDocumentPosition(other) {
+    const order = [];
+    const visit = (node) => {
+      order.push(node);
+      node.childNodes?.forEach(visit);
+    };
+    visit(this.getRootNode());
+    return order.indexOf(other) > order.indexOf(this) ? 4 : 2;
+  }
 }
 
 class FakeText extends FakeNode {
@@ -162,16 +173,22 @@ function openPage(blocks, { cache = {}, holdCacheLoad = false, article = false }
         failNextWalk = false;
         throw new Error("walker failed");
       }
-      const texts = [];
-      const visit = (node) => node.nodeType === 3 ? texts.push(node) : node.childNodes.forEach(visit);
+      const all = [];
+      const visit = (node) => node.nodeType === 3 ? all.push(node) : node.childNodes?.forEach(visit);
       visit(root === document ? body : root);
       return {
+        currentNode: root,
         nextNode() {
-          while (texts.length > 0) {
-            const node = texts.shift();
-            if (filter.acceptNode(node) === 1) return node;
-          }
-          return null;
+          const next = all.slice(all.indexOf(this.currentNode) + 1)
+            .find((node) => !filter || filter.acceptNode(node) === 1);
+          if (next) this.currentNode = next;
+          return next || null;
+        },
+        previousNode() {
+          const previous = all.slice(0, Math.max(all.indexOf(this.currentNode), 0)).reverse()
+            .find((node) => !filter || filter.acceptNode(node) === 1);
+          if (previous) this.currentNode = previous;
+          return previous || null;
         }
       };
     },
@@ -220,7 +237,7 @@ function openPage(blocks, { cache = {}, holdCacheLoad = false, article = false }
     CSS: { highlights },
     Highlight: FakeHighlight,
     MutationObserver: class { observe() {} },
-    Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 },
+    Node: { ELEMENT_NODE: 1, TEXT_NODE: 3, DOCUMENT_POSITION_FOLLOWING: 4 },
     NodeFilter: { FILTER_ACCEPT: 1, FILTER_REJECT: 2, SHOW_TEXT: 4 },
     browser: { runtime: { onMessage: { addListener: (l) => { listener = l; } }, sendMessage } },
     console: { warn() {} },
