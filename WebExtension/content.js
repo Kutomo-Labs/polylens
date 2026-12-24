@@ -2092,14 +2092,14 @@
 
   // Run `run(item)` over `items` with up to `limit` workers. `shouldContinue`
   // is consulted before each new claim (pause/cancel/limit checks live there).
-  // After the first rejection no new items are claimed; the error is rethrown
-  // once the in-flight work has settled.
+  // After the first rejection no new items are claimed; the most severe error is
+  // rethrown once the in-flight work has settled.
   async function runWithConcurrency(items, limit, shouldContinue, run) {
     let nextIndex = 0;
-    let firstError = null;
+    let worstError = null;
 
     const worker = async () => {
-      while (!firstError && shouldContinue()) {
+      while (!worstError && shouldContinue()) {
         const index = nextIndex;
         nextIndex += 1;
         if (index >= items.length) {
@@ -2108,16 +2108,28 @@
         try {
           await run(items[index]);
         } catch (error) {
-          firstError = firstError || error;
+          if (!worstError || errorSeverity(error) > errorSeverity(worstError)) {
+            worstError = error;
+          }
           return;
         }
       }
     };
 
     await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
-    if (firstError) {
-      throw firstError;
+    if (worstError) {
+      throw worstError;
     }
+  }
+
+  // Which error decides for a pass whose requests failed in different ways. One
+  // that needs the user must not pass for a temporary one. An unreachable worker
+  // ranks between them: it pauses, but a provider's rejection says more.
+  function errorSeverity(error) {
+    if (TRANSIENT_ERROR_CODES.has(error?.code)) {
+      return 0;
+    }
+    return error?.code === "workerUnreachable" ? 1 : 2;
   }
 
   async function translateVisible() {
@@ -2131,6 +2143,12 @@
     if (translating) {
       rerunAfterTranslation = true;
       return { translatedCount: 0, queued: true };
+    }
+    if (Date.now() < nextAutoPassAt) {
+      // Queued before the last pass failed. The error stays on screen; this runs
+      // after the backoff, or not at all if the user has to retry.
+      scheduleScrollTranslation();
+      return { translatedCount: 0 };
     }
 
     resetSessionIfPageChanged();
@@ -2251,7 +2269,6 @@
         }
 
         appliedRequestSegments += 1;
-        failedPasses = 0;
         cacheTranslation(source.cacheKey, translation.text);
         persistEntries[source.cacheKey] = translation.text;
         for (const groupedSource of groupedSegments.get(source.cacheKey) || [source]) {
@@ -2314,6 +2331,9 @@
       // can't loop forever.
       if (appliedRequestSegments > 0 && appliedRequestSegments < requestSegments.length) {
         rerunAfterTranslation = true;
+      }
+      if (appliedRequestSegments > 0) {
+        failedPasses = 0;
       }
 
       showIndicator(scrollTranslationEnabled ? "Translation active" : "Translation complete", "done");
@@ -2386,10 +2406,15 @@
   // empty and window.innerHeight is stale — so nothing translates until a scroll
   // forces a relayout. Deferring through two animation frames waits for the page
   // to become visible and lay out first (rAF callbacks don't fire while hidden).
-  function translateWhenVisible() {
+  // The user's own starts lift the retry stop here and not earlier: a request
+  // still in flight could fail while the frames are pending and set it again.
+  function translateWhenVisible({ byUser = false } = {}) {
     return new Promise((resolve) => {
       requestAnimationFrame(() => {
         requestAnimationFrame(() => {
+          if (byUser) {
+            allowAutoPasses();
+          }
           resolve(translateVisible());
         });
       });
@@ -2432,7 +2457,6 @@
     scrollTranslationEnabled = message.scrollTranslationEnabled ?? scrollTranslationEnabled;
     articleDetectionEnabled = message.articleDetectionEnabled ?? articleDetectionEnabled;
     resetSession();
-    allowAutoPasses();
     // A new run introduces itself with the full bar.
     setIndicatorCollapsed(false);
     enabled = true;
@@ -2544,10 +2568,10 @@
         return Promise.resolve({ ok: true });
       case "translateVisiblePage":
         configureTranslation(message);
-        return translateWhenVisible();
+        return translateWhenVisible({ byUser: true });
       case "startTranslateVisiblePage":
         configureTranslation(message);
-        translateWhenVisible().catch((error) => {
+        translateWhenVisible({ byUser: true }).catch((error) => {
           console.warn(error?.message || "Translation failed");
         });
         return Promise.resolve({ accepted: true, state: translationState() });
@@ -2567,7 +2591,6 @@
         showingOriginals = false;
         enabled = true;
         paused = false;
-        allowAutoPasses();
         {
           const previousTargetLang = targetLang;
           const previousArticleDetection = articleDetectionEnabled;
@@ -2583,7 +2606,7 @@
             resetSession();
           }
         }
-        return translateWhenVisible();
+        return translateWhenVisible({ byUser: true });
       default:
         return undefined;
     }

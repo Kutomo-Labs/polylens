@@ -77,6 +77,7 @@ class Element extends Target {
 function loadPage(t, { translate = ok, lang = "" } = {}) {
   t.mock.timers.enable({ apis: ["setTimeout", "setInterval", "Date"], now: 1_000_000 });
   const requests = [];
+  const frames = [];
   const document = new Target();
   const window = Object.assign(new Target(), { innerHeight: 768, innerWidth: 1024 });
   const location = { href: "https://example.test/page", hostname: "example.test" };
@@ -128,7 +129,7 @@ function loadPage(t, { translate = ok, lang = "" } = {}) {
     location,
     getComputedStyle: () => ({ display: "block", opacity: "1", visibility: "visible" }),
     matchMedia: () => ({ matches: false }),
-    requestAnimationFrame: (callback) => callback(),
+    requestAnimationFrame: (callback) => (page.holdFrames ? frames.push(callback) : callback()),
     NodeFilter: { FILTER_ACCEPT: 1, FILTER_REJECT: 2, SHOW_TEXT: 4 },
     MutationObserver: class {
       constructor(callback) {
@@ -150,6 +151,12 @@ function loadPage(t, { translate = ok, lang = "" } = {}) {
   vm.runInNewContext(source("content.js"), context, { filename: "WebExtension/content.js" });
 
   const page = {
+    // Real frames come later, and not at all while the page is hidden.
+    holdFrames: false,
+    async runFrames() {
+      while (frames.length > 0) frames.shift()();
+      await settle();
+    },
     document,
     window,
     location,
@@ -158,9 +165,9 @@ function loadPage(t, { translate = ok, lang = "" } = {}) {
     status: () => page.indicator().shadowRoot.querySelector(".text").textContent,
     state: () => onMessage({ type: "getTranslationState" }),
     usageSent: () => requests.map((request) => request.cumulativeUsage.totalTokens),
-    async translate() {
+    async translate(type = "translateVisiblePage") {
       const result = onMessage({
-        type: "translateVisiblePage",
+        type,
         targetLang: "FI",
         scrollTranslationEnabled: true,
         articleDetectionEnabled: false
@@ -330,6 +337,111 @@ test("returning to the tab doesn't retry a pass that failed for good while hidde
   assert.match(page.status(), /malformedStructuredOutput happened/);
   assert.equal((await page.state()).failed, true);
 });
+
+for (const [code, later] of [["invalidAPIKey", 0], ["networkFailure", 1]]) {
+  test(`a pass queued before a ${code} failure doesn't bypass the limit`, async (t) => {
+    const answers = [];
+    const page = loadPage(t, { translate: () => new Promise((resolve) => answers.push(resolve)) });
+    page.addText("Some text");
+    page.translate();
+    await settle();
+
+    // The page fakes leaving and returning just before the reply arrives.
+    page.holdFrames = true;
+    page.window.emit("pagehide");
+    page.document.emit("visibilitychange");
+    answers.shift()(failure(code));
+    await settle();
+    await page.runFrames();
+
+    assert.equal(page.requests.length, 1);
+    assert.match(page.status(), new RegExp(`${code} happened`));
+    const state = await page.state();
+    assert.equal(state.failed, true);
+    assert.equal(state.paused, false);
+
+    await page.wait(4_900);
+    assert.equal(page.requests.length, 1);
+    await page.wait(600);
+    assert.equal(page.requests.length, 1 + later, "a backoff only delays the queued pass");
+  });
+}
+
+for (const type of ["translateVisiblePage", "startTranslateVisiblePage", "resumeScrollTranslation"]) {
+  test(`${type} runs even if an older request fails while its frames are pending`, async (t) => {
+    const answers = [];
+    const page = loadPage(t, { translate: () => new Promise((resolve) => answers.push(resolve)) });
+    page.addText("Some text");
+    page.translate();
+    await settle();
+
+    page.holdFrames = true;
+    page.translate(type);
+    await settle();
+    answers.shift()(failure("invalidAPIKey"));
+    await settle();
+    assert.equal(page.requests.length, 1);
+    await page.runFrames();
+    assert.equal(page.requests.length, 2);
+  });
+}
+
+test("a chunk that succeeds beside a failing one doesn't refill the retries", async (t) => {
+  const page = loadPage(t, {
+    translate: (message) =>
+      message.segments.some(({ text }) => text.startsWith("Failing")) ? failure("networkFailure") : ok(message)
+  });
+  // The first chunk holds five segments, so new text always goes in another.
+  for (let i = 0; i < 5; i += 1) page.addText(`Failing ${i}`);
+  page.addText("Fine");
+  await page.translate();
+  const requests = [page.requests.length];
+  for (const ms of [5_000, 5_000, 25_000, 600_000, 600_000]) {
+    page.addText(`Fine after ${requests.length}, ${ms}`);
+    await page.wait(ms);
+    requests.push(page.requests.length);
+  }
+  assert.deepEqual(requests, [2, 4, 4, 6, 6, 6]);
+});
+
+for (const codes of [
+  ["networkFailure", "invalidAPIKey"],
+  ["invalidAPIKey", "networkFailure"],
+  ["networkFailure", "somethingNew"]
+]) {
+  test(`${codes.join(" then ")} in one pass counts as permanent`, async (t) => {
+    const answers = [];
+    const page = loadPage(t, { translate: () => new Promise((resolve) => answers.push(resolve)) });
+    for (let i = 0; i < 12; i += 1) page.addText(`Paragraph ${i}`);
+    page.translate();
+    await settle();
+    assert.equal(answers.length, 2);
+    for (const code of codes) {
+      answers.shift()(failure(code));
+      await settle();
+    }
+    const permanent = codes.find((code) => code !== "networkFailure");
+    assert.match(page.status(), new RegExp(`${permanent} happened`));
+    await page.scroll();
+    await page.wait(600_000);
+    assert.equal(page.requests.length, 2);
+  });
+}
+
+for (const [code, paused] of [["networkFailure", true], ["invalidAPIKey", false]]) {
+  test(`an unreachable worker ${paused ? "outranks" : "yields to"} ${code}`, async (t) => {
+    const page = loadPage(t, { translate: (m, n) => (n === 1 ? failure(code) : new Promise(() => {})) });
+    for (let i = 0; i < 12; i += 1) page.addText(`Paragraph ${i}`);
+    page.translate();
+    await settle();
+    await page.wait(80_000);
+    assert.equal((await page.state()).paused, paused);
+    assert.match(page.status(), paused ? /Quit Safari/ : /invalidAPIKey happened/);
+    await page.scroll();
+    await page.wait(600_000);
+    assert.equal(page.requests.length, 2);
+  });
+}
 
 test("an unreachable worker still pauses, and Resume tries again", async (t) => {
   const page = loadPage(t, { translate: (m, n) => (n === 1 ? new Promise(() => {}) : ok(m)) });
