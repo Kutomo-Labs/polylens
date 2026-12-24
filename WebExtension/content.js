@@ -1437,8 +1437,25 @@
       abandonActiveRun();
     }
     if (languageChanged) {
-      // Text already in the old language must be collected again.
-      restoreTranslatedNodes();
+      releaseTranslatedNodes();
+    }
+  }
+
+  // Let the next pass collect text already in the old language again. Unlike
+  // Restore, this puts an original back only where the node still shows what
+  // Polylens wrote (a blanked member of a merged block included). Any other
+  // text is newer and the site's own: it stays, and its outdated original is
+  // forgotten so the next pass records the current one.
+  function releaseTranslatedNodes() {
+    for (const [id, node] of nodeById.entries()) {
+      const original = originalTextByNode.get(node);
+      if (translatedNodeIds.has(id) && original !== undefined && node.nodeValue === translatedTextByNode.get(node)) {
+        node.nodeValue = original;
+      } else if (node.nodeValue !== original) {
+        originalTextByNode.delete(node);
+      }
+      translatedTextByNode.delete(node);
+      translatedNodeIds.delete(id);
     }
   }
 
@@ -2135,7 +2152,7 @@
 
     // Claim the run before the first await, or a second pass (or Restore) could
     // slip in while the cache loads.
-    const run = { targetLang };
+    const run = { targetLang, limitReached: false };
     activeRun = run;
     translating = true;
     try {
@@ -2241,6 +2258,10 @@
 
       if (!response?.ok) {
         throw new Error(response?.error?.message || "Translation failed.");
+      }
+
+      if (response.sessionLimitReached) {
+        run.limitReached = true;
       }
 
       if (response.sessionLimitReached && (!response.translations || response.translations.length === 0)) {
@@ -2411,12 +2432,20 @@
 
   function configureTranslation(message) {
     abandonRunIfSettingsChange(message);
+    if (activeRun?.limitReached) {
+      // This pass pauses as soon as its last request returns, which would undo
+      // the start. Replace it, so the start gets a new allowance.
+      abandonActiveRun();
+    }
+    const joinsActiveRun = activeRun !== null;
     translationCancelled = false;
     showingOriginals = false;
     targetLang = message.targetLang || targetLang;
     scrollTranslationEnabled = message.scrollTranslationEnabled ?? scrollTranslationEnabled;
     articleDetectionEnabled = message.articleDetectionEnabled ?? articleDetectionEnabled;
-    resetSession();
+    if (!joinsActiveRun) {
+      resetSession();
+    }
     // A new run introduces itself with the full bar.
     setIndicatorCollapsed(false);
     enabled = true;

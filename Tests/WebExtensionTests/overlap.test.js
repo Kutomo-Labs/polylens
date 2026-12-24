@@ -184,6 +184,7 @@ function openPage(blocks, { cache = {}, holdCacheLoad = false } = {}) {
             lang: message.targetLang,
             texts: Array.from(message.segments, (segment) => segment.text),
             usage: message.cumulativeUsage.totalTokens,
+            sessionId: message.sessionId,
             reject,
             respond: (response) => resolve(response),
             answer: (extra = {}) => resolve({
@@ -258,6 +259,7 @@ function openPage(blocks, { cache = {}, holdCacheLoad = false } = {}) {
     releaseCacheLoad: () => releaseCacheLoad(),
     failNextWalk: () => { failNextWalk = true; },
     clickCancel: () => injected("__polylensTranslationIndicator").shadowRoot.querySelector(".cancel").listeners.click(),
+    clickShowOriginal: () => injected("__polylensTranslationIndicator").shadowRoot.querySelector(".toggle-display").listeners.click(),
     indicator: () => injected("__polylensTranslationIndicator").shadowRoot.querySelector(".text").textContent,
     indicatorHidden: () => injected("__polylensTranslationIndicator").hidden,
     progress: () => injected("__polylensProgressFilament").shadowRoot.querySelector(".fill").style.width,
@@ -356,6 +358,60 @@ test("resuming in another language drops the old pass too", async () => {
   assert.deepEqual(miskeyed(page), []);
 });
 
+// Translate into Finnish, let `change` act on the page, then translate into
+// German. Returns the page and the texts sent for German.
+async function changeLanguageAfter(blocks, change) {
+  const page = openPage(blocks);
+  page.start("FI");
+  await settle();
+  await page.finish();
+  const old = page.requests.slice();
+  await change(page);
+  page.start("DE");
+  await settle();
+  await page.finish(old);
+  return { page, sent: page.requests.slice(old.length).flatMap((request) => request.texts) };
+}
+
+for (const restoreFirst of [true, false]) {
+  test(`a language change keeps text the site updated ${restoreFirst ? "after Restore" : "while it was translated"}`, async () => {
+    const block = p("Old price");
+    const { page, sent } = await changeLanguageAfter([block, p("Untouched text")], async (current) => {
+      if (restoreFirst) await current.send("restoreOriginals");
+      block.childNodes[0].nodeValue = "Updated price 123";
+    });
+    assert.deepEqual(sent, ["Updated price 123", "Untouched text"]);
+    assert.deepEqual(page.texts(), ["[DE] Updated price 123", "[DE] Untouched text"]);
+    // The outdated original is gone for good, not just skipped once.
+    await page.send("restoreOriginals");
+    assert.deepEqual(page.texts(), ["Updated price 123", "Untouched text"]);
+  });
+}
+
+test("a language change brings back the blanked parts of a merged paragraph", async () => {
+  const merged = () => p("This is ", new FakeElement("strong", new FakeText("important")), " news today");
+  const [same, updated] = [merged(), merged()];
+  const { page, sent } = await changeLanguageAfter([same, updated], () => {
+    assert.equal(same.childNodes[1].textContent, "");
+    updated.childNodes[1].childNodes[0].nodeValue = "urgent";
+  });
+  assert.deepEqual(sent, ["This is important news today", "This is urgent news today"]);
+  assert.deepEqual(page.texts(), ["[DE] This is important news today", "[DE] This is urgent news today"]);
+  await page.send("restoreOriginals");
+  assert.deepEqual(page.texts(), ["This is important news today", "This is urgent news today"]);
+});
+
+test("a language change works while the originals are shown", async () => {
+  const updated = p("Old price");
+  const { page, sent } = await changeLanguageAfter([p("Untouched text"), updated], (current) => {
+    current.clickShowOriginal();
+    assert.deepEqual(current.texts(), ["Untouched text", "Old price"]);
+    updated.childNodes[0].nodeValue = "Updated price 123";
+  });
+  assert.deepEqual(sent, ["Untouched text", "Updated price 123"]);
+  assert.deepEqual(page.texts(), ["[DE] Untouched text", "[DE] Updated price 123"]);
+});
+
 const oldOutcomes = {
   "a failure": (request) => request.respond({ ok: false, error: { message: "old failure" } }),
   "a rejection": (request) => request.reject(new Error("old rejection")),
@@ -415,6 +471,77 @@ test("a start with unchanged settings joins the running pass instead of paying t
   assert.equal(new Set(page.requests.flatMap((request) => request.texts)).size, 40);
   assert.equal(page.requests.flatMap((request) => request.texts).length, 40);
 });
+
+for (const pauseFirst of [false, true]) {
+  test(`a start that joins a ${pauseFirst ? "paused" : "running"} pass keeps its session`, async () => {
+    const page = openPage(paragraphs(60));
+    page.start("FI");
+    await settle();
+    page.requests[0].answer();
+    await settle();
+    if (pauseFirst) {
+      // One worker sees the pause and stops; the other still waits.
+      await page.send("pauseScrollTranslation");
+      page.requests[1].answer();
+      await settle();
+    }
+    const usage = (await page.state()).usage.totalTokens;
+    assert.equal(usage, pauseFirst ? 200 : 100);
+
+    page.start("FI");
+    await settle();
+    assert.equal((await page.state()).usage.totalTokens, usage);
+    await page.finish();
+    await page.fireDebounce();
+    await page.finish(page.requests.slice(0, -1));
+
+    assert.equal(allIn(page, "FI"), true);
+    const sent = page.requests.flatMap((request) => request.texts);
+    assert.equal(sent.length, 60);
+    assert.equal(new Set(page.requests.map((request) => request.sessionId)).size, 1);
+    assert.equal((await page.state()).usage.totalTokens, page.requests.length * 100);
+  });
+}
+
+test("a start that finds no running pass resets the session", async () => {
+  const page = openPage(paragraphs(5));
+  page.start("FI");
+  await settle();
+  await page.finish();
+  assert.equal((await page.state()).usage.totalTokens, 100);
+  page.start("FI");
+  await settle();
+  assert.equal((await page.state()).usage.totalTokens, 0);
+});
+
+for (const pauseFirst of [false, true]) {
+  test(`a start gets going again when a ${pauseFirst ? "paused" : "running"} pass has hit the token limit`, async () => {
+    const page = openPage(paragraphs(60));
+    const oldPass = page.start("FI");
+    await settle();
+    if (pauseFirst) await page.send("pauseScrollTranslation");
+    // The limit is reported while the other request is still in flight.
+    page.requests[0].answer({ sessionLimitReached: true, message: "limit" });
+    await settle();
+    const old = page.requests.slice();
+    assert.equal(old.length, 2);
+
+    page.start("FI");
+    await settle();
+    assert.equal(page.requests.length, 4);
+    assert.equal(page.requests[2].usage, 0);
+    assert.notEqual(page.requests[2].sessionId, old[0].sessionId);
+
+    old[1].answer({ sessionLimitReached: true, message: "limit" });
+    assert.equal((await oldPass).cancelled, true);
+    await page.finish(old);
+    assert.equal((await page.state()).paused, false);
+    assert.equal(allIn(page, "FI"), true);
+    // What the first request had translated is not sent again.
+    const resent = page.requests.slice(2).flatMap((request) => request.texts);
+    assert.equal(resent.some((value) => old[0].texts.includes(value)), false);
+  });
+}
 
 test("a second pass during the cache load sends no duplicate requests", async () => {
   const page = openPage([p("Chair ", link("Mirva Saukkola"), " said hello")], { holdCacheLoad: true });
