@@ -138,13 +138,11 @@
   const writtenTextByNode = new WeakMap();
   // All text nodes translated together with this one, itself included.
   const unitByNode = new WeakMap();
-  // How often the site has rewritten a node: the text and unit it was last seen
-  // with, the number of edits, the time of the latest one, and whether that one
-  // only undid the translation. See trackSiteEdits.
+  // How often the site has rewritten a piece of text: one record per collected
+  // segment, shared by its nodes. A block also lists the records of its segments,
+  // so text that replaces lost nodes carries on their count. See trackSiteEdits.
   let siteEditsByNode = new WeakMap();
-  // `element.textContent = …` swaps the text node for a new one, so remember the
-  // last node seen in each element to let its replacement inherit the count.
-  const lastNodeByElement = new WeakMap();
+  let siteEditsByBlock = new WeakMap();
   const idByNode = new WeakMap();
   const nodeById = new Map();
   const translatedNodeIds = new Set();
@@ -224,6 +222,8 @@
     // Apps reuse text nodes from page to page, and a user who asks again wants
     // everything translated now, so earlier edits stop counting.
     siteEditsByNode = new WeakMap();
+    siteEditsByBlock = new WeakMap();
+    clearTimeout(settleTimer);
     translationCache.clear();
     // Re-arm the persisted-cache preload so an SPA navigation (same script,
     // new "page") pulls prior translations back into the fresh local cache.
@@ -329,10 +329,17 @@
       : node.nodeValue;
   }
 
-  // Some, but not all, of these nodes have left the page: the site replaced or
-  // removed part of a paragraph. (All of them gone just means it was removed.)
-  function isPartlyRemoved(nodes) {
-    return nodes.some((node) => node.isConnected) && nodes.some((node) => !node.isConnected);
+  // Nodes that were translated together no longer sit in one block in the same
+  // order: the site replaced, removed or moved part of a paragraph. Removing or
+  // moving all of it is fine.
+  function isBrokenUp(nodes) {
+    if (!nodes.some((node) => node.isConnected)) {
+      return false;
+    }
+    const block = nearestBlockAncestor(nodes[0]);
+    return nodes.some((node, i) => !node.isConnected ||
+      nearestBlockAncestor(node) !== block ||
+      (i > 0 && !(nodes[i - 1].compareDocumentPosition(node) & Node.DOCUMENT_POSITION_FOLLOWING)));
   }
 
   // Drop a node's translation. The original goes back only if the node still
@@ -350,81 +357,83 @@
     translatedNodeIds.delete(idByNode.get(node));
   }
 
-  // When the site changes one node of a translated paragraph, give up the whole
-  // paragraph: its other nodes (some deliberately blank) get their originals
-  // back, so the page reads as the site means it to and the next pass collects
-  // the complete, current paragraph again.
-  function releaseEditedNodes() {
-    for (const id of translatedNodeIds) {
-      const node = nodeById.get(id);
+  // When the site changes one node of a translated paragraph, or takes the
+  // paragraph apart, give up all of it: its other nodes (some deliberately blank)
+  // get their originals back, so the page reads as the site means it to and the
+  // next pass collects the current text where it now is.
+  function releaseEditedNodes(nodes = Array.from(translatedNodeIds, (id) => nodeById.get(id))) {
+    const checkedUnits = new Set();
+    for (const node of nodes) {
       const unit = unitByNode.get(node);
-      if (isEditedBySite(node)) {
-        countSiteEdit(node);
-        unit.forEach(forgetTranslation);
-      } else if (!node.isConnected && isPartlyRemoved(unit)) {
+      if (unit && (isEditedBySite(node) || (!checkedUnits.has(unit) && isBrokenUp(unit)))) {
+        const edits = siteEditsByNode.get(node);
+        if (edits) {
+          edits.released = true;
+        }
         unit.forEach(forgetTranslation);
       }
+      checkedUnits.add(unit);
     }
   }
 
-  function newSiteEdits(node) {
-    return { text: node.nodeValue, unit: [node], count: 0, changedAt: 0, reverted: false };
+  function textNodesIn(node) {
+    return node.nodeType === Node.TEXT_NODE ? [node] : Array.from(node.childNodes).flatMap(textNodesIn);
   }
 
-  function countSiteEdit(node) {
-    const text = node.nodeValue;
-    const edits = siteEditsByNode.get(node) || newSiteEdits(node);
-    siteEditsByNode.set(node, edits);
-    // Text that stayed put this long is not live text; start over.
-    if (!edits.reverted && Date.now() - edits.changedAt > SITE_EDIT_MAX_WAIT_MS) {
-      edits.count = 0;
-    }
-    // Same text as was collected last: the site undid the translation, and
-    // translating it again would only continue the tug-of-war.
-    edits.reverted = edits.text === text;
-    edits.text = text;
-    edits.count += 1;
-    edits.changedAt = Date.now();
+  function mostEdited(records) {
+    return records.reduce((most, edits) => (most && most.count > edits.count ? most : edits), null);
   }
 
-  // Called for every node about to be collected, so edits made before or during
-  // a request count as well as edits to translated text.
-  function trackSiteEdits(node) {
-    const holders = [node.parentElement, nearestBlockAncestor(node)].filter(Boolean);
-    const edits = siteEditsByNode.get(node);
-    if (!edits) {
-      const replaced = holders
-        .map((element) => lastNodeByElement.get(element))
-        .find((last) => last && !last.isConnected && siteEditsByNode.has(last));
-      if (replaced) {
-        siteEditsByNode.set(node, siteEditsByNode.get(replaced));
-        countSiteEdit(node);
-      } else {
-        siteEditsByNode.set(node, newSiteEdits(node));
+  // Called for every collected segment. Counts an edit when its nodes were last
+  // seen with other text or had their translation released, and when it consists
+  // of new nodes in a block that has lost some: the block's element is what
+  // stays when a site rewrites its content. `lostByBlock` lives for one pass, so
+  // that all new segments of a block see the same loss.
+  function trackSiteEdits(source, lostByBlock) {
+    const nodes = segmentHighlightNodes(source);
+    const block = nearestBlockAncestor(nodes[0]) || nodes[0].getRootNode();
+    const known = siteEditsByBlock.get(block) || new Set();
+    siteEditsByBlock.set(block, known);
+    if (!lostByBlock.has(block)) {
+      const lost = [...known].filter((edits) => edits.nodes.some((node) => !node.isConnected));
+      lost.forEach((edits) => known.delete(edits));
+      lostByBlock.set(block, mostEdited(lost));
+      if (lost.length > 0) {
+        known.add(mostEdited(lost));
       }
-    } else if (edits.text !== node.nodeValue || isPartlyRemoved(edits.unit)) {
-      // Also when only a neighbour in the paragraph was replaced: the new
-      // neighbour may carry no history of its own.
-      countSiteEdit(node);
     }
-    for (const element of holders) {
-      lastNodeByElement.set(element, node);
+
+    const own = mostEdited(nodes.map((node) => siteEditsByNode.get(node)).filter(Boolean));
+    if (own && !own.released && own.text === source.text) {
+      return own;
     }
+    const previous = own || lostByBlock.get(block);
+    const edits = { nodes, text: source.text, count: 0, changedAt: 0, reverted: false, released: false };
+    if (previous) {
+      // Text that stayed put this long is not live text; start over.
+      const settled = !previous.reverted && Date.now() - previous.changedAt > SITE_EDIT_MAX_WAIT_MS;
+      edits.count = settled ? 1 : previous.count + 1;
+      edits.changedAt = Date.now();
+      // Same text as before: the site undid the translation, and translating it
+      // again would only continue the tug-of-war.
+      edits.reverted = previous.text === source.text;
+    }
+    for (const node of nodes) {
+      known.delete(siteEditsByNode.get(node));
+      siteEditsByNode.set(node, edits);
+    }
+    known.add(edits);
+    return edits;
   }
 
   // The time from which a segment may be translated. Text with a cached
   // translation costs nothing, so it only waits when the site keeps undoing it.
-  function segmentReadyAt(nodes, isCached) {
-    let readyAt = 0;
-    for (const node of nodes) {
-      const edits = siteEditsByNode.get(node);
-      if (edits.count <= SITE_EDITS_BEFORE_WAIT || (isCached && !edits.reverted)) {
-        continue;
-      }
-      const wait = SITE_EDIT_WAIT_MS * 2 ** (edits.count - SITE_EDITS_BEFORE_WAIT - 1);
-      readyAt = Math.max(readyAt, edits.changedAt + Math.min(wait, SITE_EDIT_MAX_WAIT_MS));
+  function segmentReadyAt(edits, isCached) {
+    if (edits.count <= SITE_EDITS_BEFORE_WAIT || (isCached && !edits.reverted)) {
+      return 0;
     }
-    return readyAt;
+    const wait = SITE_EDIT_WAIT_MS * 2 ** (edits.count - SITE_EDITS_BEFORE_WAIT - 1);
+    return edits.changedAt + Math.min(wait, SITE_EDIT_MAX_WAIT_MS);
   }
 
   // Distribute one translation across a block segment's member text nodes (see
@@ -590,7 +599,7 @@
 
   function applySource(source, translatedText) {
     const nodes = segmentHighlightNodes(source);
-    if (isPartlyRemoved(nodes) || nodes.some((node, i) => siteText(node) !== source.originals[i])) {
+    if (isBrokenUp(nodes) || nodes.some((node, i) => siteText(node) !== source.originals[i])) {
       // The site changed the paragraph while its translation was on the way.
       // Leave the new text alone and let a follow-up pass collect it.
       rerunAfterTranslation = true;
@@ -1527,7 +1536,6 @@
   }
 
   function restoreTranslatedNodes() {
-    clearTimeout(settleTimer);
     for (const id of translatedNodeIds) {
       forgetTranslation(nodeById.get(id));
     }
@@ -1576,6 +1584,7 @@
     pausedByDismissal = false;
     rerunAfterTranslation = false;
     clearTimeout(scrollTimer);
+    clearTimeout(settleTimer);
     pendingNodeIds.clear();
     showIndicator(message, "paused");
   }
@@ -2100,6 +2109,7 @@
     const segments = [];
     let cachedCount = 0;
     let nextReadyAt = Infinity;
+    const lostByBlock = new Map();
     releaseEditedNodes();
     const roots = collectRoots(translationRoot());
 
@@ -2113,7 +2123,6 @@
           if (translatedNodeIds.has(id) || pendingNodeIds.has(id)) {
             return NodeFilter.FILTER_REJECT;
           }
-          trackSiteEdits(node);
           return NodeFilter.FILTER_ACCEPT;
         }
       });
@@ -2149,12 +2158,8 @@
         }
 
         for (const source of groupSources) {
-          const nodes = segmentHighlightNodes(source);
-          for (const node of nodes) {
-            siteEditsByNode.get(node).unit = nodes;
-          }
           const cached = translationCache.get(source.cacheKey);
-          const readyAt = segmentReadyAt(nodes, Boolean(cached));
+          const readyAt = segmentReadyAt(trackSiteEdits(source, lostByBlock), Boolean(cached));
           if (readyAt > Date.now()) {
             nextReadyAt = Math.min(nextReadyAt, readyAt);
             continue;
@@ -2566,11 +2571,9 @@
     // Before the page repaints, and even while paused: a paragraph must never
     // show its old translation next to the site's new text. Polylens's own
     // writes end up here too, but match what it remembers writing.
-    if (records.some((record) => record.type === "characterData"
-      ? isEditedBySite(record.target)
-      : record.removedNodes.length > 0)) {
-      releaseEditedNodes();
-    }
+    releaseEditedNodes(records.flatMap((record) => record.type === "characterData"
+      ? [record.target]
+      : Array.from(record.removedNodes).flatMap(textNodesIn)));
     if (!enabled || paused) {
       return;
     }

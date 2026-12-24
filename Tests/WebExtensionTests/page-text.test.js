@@ -34,6 +34,25 @@ class FakeNode {
   getRootNode() {
     return this.page.document;
   }
+
+  remove() {
+    const parent = this.parentNode;
+    if (!parent) return;
+    parent.childNodes.splice(parent.childNodes.indexOf(this), 1);
+    this.parentNode = null;
+    this.page.record({ type: "childList", target: parent, addedNodes: [], removedNodes: [this] }, parent);
+  }
+
+  // Only answers "preceding or following?", for nodes in the same tree.
+  compareDocumentPosition(other) {
+    const order = [];
+    const visit = (node) => {
+      order.push(node);
+      (node.childNodes || []).forEach(visit);
+    };
+    visit(this.page.root);
+    return order.indexOf(other) > order.indexOf(this) ? 4 : 2;
+  }
 }
 
 class FakeText extends FakeNode {
@@ -73,6 +92,7 @@ class FakeElement extends FakeNode {
 
   append(...children) {
     for (const child of children) {
+      child.remove();
       child.parentNode = this;
       this.childNodes.push(child);
     }
@@ -151,6 +171,8 @@ function openPage(t, { translate = defaultTranslation, latency = 0 } = {}) {
   let records = [];
   const page = {
     requests: [],
+    // Pending timers for text that has to stay put before it is sent again.
+    settleTimers: new Set(),
     record(record, node) {
       if (!observer || !node.isConnected) return;
       if (records.length === 0) {
@@ -227,7 +249,10 @@ function openPage(t, { translate = defaultTranslation, latency = 0 } = {}) {
       }
     } },
     clearInterval,
-    clearTimeout,
+    clearTimeout(timer) {
+      page.settleTimers.delete(timer);
+      clearTimeout(timer);
+    },
     console,
     document: page.document,
     getComputedStyle: () => ({ display: "block", opacity: "1", visibility: "visible" }),
@@ -236,11 +261,15 @@ function openPage(t, { translate = defaultTranslation, latency = 0 } = {}) {
       constructor(callback) { this.callback = callback; }
       observe() { observer = this.callback; }
     },
-    Node: { ELEMENT_NODE: 1, TEXT_NODE: 3 },
+    Node: { ELEMENT_NODE: 1, TEXT_NODE: 3, DOCUMENT_POSITION_FOLLOWING: 4 },
     NodeFilter: { FILTER_ACCEPT: 1, FILTER_REJECT: 2, SHOW_TEXT: 4 },
     requestAnimationFrame: (callback) => callback(),
     setInterval,
-    setTimeout,
+    setTimeout(callback, delay) {
+      const timer = setTimeout(callback, delay);
+      if (callback.name === "scheduleScrollTranslation") page.settleTimers.add(timer);
+      return timer;
+    },
     window: { addEventListener() {}, innerHeight: 768, innerWidth: 1024 }
   };
   vm.runInNewContext(SOURCE, context, { filename: "WebExtension/content.js" });
@@ -561,6 +590,18 @@ test("a clock stops being sent for translation, then is translated once it stand
       page.add("p", time, page.text(" in Helsinki"));
       return (value) => { time.textContent = value; };
     } },
+    "every inline child replaced": { build: (page) => {
+      const clock = page.add("p", page.element("span", page.text("Time 0")), page.element("em", page.text(" in Helsinki")));
+      return (value) => clock.replaceChildren(
+        page.element("span", page.text(value)),
+        page.element("em", page.text(" in Helsinki"))
+      );
+    } },
+    "only links, all replaced": { build: (page) => {
+      // Translated one by one, because there is no text around the links.
+      const clock = page.add("p", page.element("a", page.text("Time 0")));
+      return (value) => clock.replaceChildren(page.element("a", page.text(value)));
+    } },
     "element replaced inside a paragraph": { build: (page) => {
       const slot = page.element("span", page.element("b", page.text("Time 0")));
       page.add("p", slot, page.text(" in Helsinki"));
@@ -632,4 +673,137 @@ test("a site that keeps undoing the translation is not fought", async (t) => {
   }
   assert.equal(page.requests.length, 1);
   assert.ok(undone <= 15, `${undone} rewrites in ten minutes`);
+});
+
+test("a clock is bounded wherever it sits in a block that is rewritten", async (t) => {
+  // The other content is replaced too, but never changes. Each case has the
+  // clock in a segment of its own, collected after another one of its block.
+  const cases = {
+    "between links": (page, value) => [
+      page.element("a", page.text("Local time")),
+      page.element("a", page.text(value))
+    ],
+    "around a nested block": (page, value) => [
+      page.element("span", page.text("Local time")),
+      page.element("p", page.text("-")),
+      page.element("span", page.text(value))
+    ]
+  };
+  for (const [name, content] of Object.entries(cases)) {
+    for (const latency of [0, 1500]) {
+      await t.test(`${name}, ${latency} ms latency`, async (t) => {
+        const page = openPage(t, { latency });
+        const block = page.add("div", ...content(page, "Time 0"));
+        await page.translate();
+        for (let second = 1; second <= 120; second += 1) {
+          block.replaceChildren(...content(page, `Time ${second}`));
+          await page.wait(1000);
+        }
+        const clockRequests = page.requests.filter((text) => text.startsWith("Time"));
+        assert.ok(clockRequests.length <= 7, `${clockRequests.length} requests`);
+        await page.wait(125_000);
+        assert.match(block.textContent, /\[FI\] Local time.*\[FI\] Time 120$/);
+      });
+    }
+  }
+});
+
+test("text added to a block does not count as an edit of it", async (t) => {
+  const page = openPage(t);
+  const log = page.add("div", page.element("span", page.text("Message 0")));
+  await page.translate();
+  for (let i = 1; i <= 20; i += 1) {
+    log.append(page.element("span", page.text(`Message ${i}`)));
+    await page.wait(1000);
+    assert.ok(log.textContent.endsWith(`[FI] Message ${i}`), log.textContent);
+  }
+});
+
+test("moving part of a paragraph translates both parts where they now are", async (t) => {
+  for (const latency of [0, 2000]) {
+    await t.test(latency ? "while the request is running" : "after translation", async (t) => {
+      const page = openPage(t, { latency });
+      const bold = page.element("b", page.text("sports news"));
+      const from = page.add("p", page.text("Latest "), bold);
+      const to = page.add("p");
+      page.send("startTranslateVisiblePage");
+      await page.wait(1000);
+
+      to.append(bold);
+      await Promise.resolve();
+      assert.deepEqual([from.textContent, to.textContent], ["Latest ", "sports news"]);
+      await page.wait(latency * 2 + 1000);
+      assert.deepEqual([from.textContent, to.textContent], ["[FI] Latest ", "[FI] sports news"]);
+
+      page.send("restoreOriginals");
+      assert.deepEqual([from.textContent, to.textContent], ["Latest ", "sports news"]);
+    });
+  }
+});
+
+test("reordering a paragraph translates it in the new order", async (t) => {
+  const page = openPage(t);
+  const { block, strong } = emphasisParagraph(page);
+  await page.translate();
+  block.append(strong);
+  await page.wait(1000);
+  assert.equal(block.textContent.trim(), "[FI] This is  news for everyone.important");
+  page.send("restoreOriginals");
+  assert.equal(block.textContent, "This is  news for everyone.important");
+});
+
+test("moving or re-inserting a whole paragraph keeps its translation", async (t) => {
+  for (const latency of [0, 2000]) {
+    await t.test(latency ? "while the request is running" : "after translation", async (t) => {
+      const page = openPage(t, { latency });
+      const { block } = emphasisParagraph(page);
+      const link = linkParagraph(page);
+      const elsewhere = page.add("div");
+      page.send("startTranslateVisiblePage");
+      await page.wait(1000);
+
+      elsewhere.append(link.block, block);
+      await page.wait(500);
+      block.remove();
+      await page.wait(500);
+      page.body.append(block);
+      await page.wait(latency + 1000);
+      assert.equal(block.textContent, "[FI] This is important news for everyone.");
+      assert.equal(link.block.textContent, "[FI] Chair Mirva Saukkola said hello.");
+      assert.equal(page.requests.length, 2);
+
+      page.send("restoreOriginals");
+      assert.equal(block.textContent, "This is important news for everyone.");
+      assert.equal(link.block.textContent, "Chair Mirva Saukkola said hello.");
+    });
+  }
+});
+
+test("Restore reaches a paragraph that is off the page", async (t) => {
+  const page = openPage(t);
+  const { block } = emphasisParagraph(page);
+  await page.translate();
+  block.remove();
+  await page.wait(1000);
+  page.send("restoreOriginals");
+  page.body.append(block);
+  assert.equal(block.textContent, "This is important news for everyone.");
+});
+
+test("pausing or restoring drops the timer that waits for text to settle", async (t) => {
+  for (const message of ["pauseScrollTranslation", "restoreOriginals"]) {
+    await t.test(message, async (t) => {
+      const page = openPage(t);
+      const node = page.text("Time 0");
+      page.add("p", node);
+      await page.translate();
+      for (let second = 1; second <= 10; second += 1) {
+        node.nodeValue = `Time ${second}`;
+        await page.wait(1000);
+      }
+      assert.equal(page.settleTimers.size, 1);
+      page.send(message);
+      assert.equal(page.settleTimers.size, 0);
+    });
+  }
 });
