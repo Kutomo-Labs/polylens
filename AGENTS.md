@@ -48,7 +48,7 @@ All shared Swift lives in the SwiftPM package at the repo root. Xcode targets co
 | `Sources/PolylensAppUI/` | `SettingsView` (iOS root form), `SettingsViewModel`, `StatusPill`, `MacScenes.swift` (`PolylensHomeView` status window + `PolylensSettingsTabs` Settings-scene tabs, macOS-only), `SafariExtensionStatus.swift` (cross-platform "is the extension on?" bridge + deep link to Safari's extension settings; iOS needs 26.2, older reports `.unknown`) | `Polylens (iOS)`, `Polylens (macOS)` |
 | `Sources/PolylensExtensionCore/` | `MessageDispatcher` (the JSON-in/JSON-out logic the Safari extension performs) | `Polylens Extension (iOS)`, `Polylens Extension (macOS)` |
 | `Tests/PolylensCoreTests/`, `Tests/PolylensAppUITests/`, `Tests/PolylensExtensionCoreTests/` | Swift Testing suites for each library | `swift test` |
-| `Tests/WebExtensionTests/` | Node tests for selected `content.js` segmentation/apply behavior and overlapping passes (`overlap.test.js`) | `npm run test:webextension` |
+| `Tests/WebExtensionTests/` | Node tests for selected `content.js` segmentation/apply behavior and overlapping passes (`overlap.test.js`); `popup.test.js` covers taps while the popup loads | `npm run test:webextension` |
 | `WebExtension/` | MV3 manifest + JS/HTML/CSS/locales/images — single source of truth | Both extension targets via per-file refs in a `WebExtension` PBXGroup (`path = ../WebExtension; sourceTree = SOURCE_ROOT`) |
 
 What the Xcode project still owns per-target (only files Xcode genuinely needs):
@@ -198,7 +198,7 @@ Things that aren't derivable from the code on its own — the *why* behind sever
 
 **A stored key is only called invalid when the provider rejects it.** Re-verification maps `.invalidAPIKey` to `.invalid` ("Rejected"); network and server failures become `.unableToVerify` ("Not checked"), so being offline doesn't tell the user to replace a working key. Committing an empty key field is a no-op; deletion goes only through the confirmed "Remove key…" action.
 
-**Popup controls stay disabled until settings load.** `background.js` `getSettings()` throws instead of returning defaults, and the popup shows "Loading…"/"Unavailable" meanwhile. An enabled form filled with placeholder values used to save the first `<option>` as the target language when tapped early. The model can always be switched, even mid-session (it is the way out of a model error); language and scope lock while a page is translated.
+**Popup controls stay disabled until settings load.** `background.js` `getSettings()` throws instead of returning defaults, and the popup shows "Loading…"/"Unavailable" meanwhile. An enabled form filled with placeholder values used to save the first `<option>` as the target language when tapped early. The one exception is the translate button: a cold start can take seconds (6.6 s measured in the iOS 27 Simulator), and a tap on a disabled button vanishes, so the first tap seemed to do nothing. It accepts the tap, shows "Translating…", and `startTranslationFromPopup` waits for `popupLoaded` before it saves or starts anything; if the page turns out to be translated already, no model is set up, or loading fails, it starts nothing. The model can always be switched, even mid-session (it is the way out of a model error); language and scope lock while a page is translated.
 
 **Target languages live in two places.** `TargetLanguage.all` (`Sources/PolylensCore/TargetLanguage.swift`) and the `<option>` list in `popup.html` must match in content and order; a test in `SettingsStoreTests` compares them.
 

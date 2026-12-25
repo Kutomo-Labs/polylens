@@ -137,10 +137,11 @@ const defaultTranslateLabel = "Translate Page";
 let busyState = false;
 let busyLabel = "";
 let busyAction = "translate";
-// Null until settings arrive. Every control stays disabled until then: the
-// native round trip can take seconds on a cold start, and acting on the markup's
-// placeholder values would *save* them (the first <option>, Bulgarian, used to
-// overwrite the user's language that way).
+// Null until settings arrive. The native round trip can take seconds on a cold
+// start, and acting on the markup's placeholder values would *save* them (the
+// first <option>, Bulgarian, used to overwrite the user's language that way). So
+// every control stays disabled until then, except the translate button: it takes
+// the tap and starts once everything has loaded (see startTranslationFromPopup).
 let lastSettings = null;
 let settingsFailed = false;
 let activeTabTranslationState = null;
@@ -325,7 +326,7 @@ function renderHeroAndPrimary() {
 
   if (lastSettings === null) {
     setPrimaryPresentation("translate", defaultTranslateLabel);
-    translateButton.disabled = true;
+    translateButton.disabled = settingsFailed;
     translateButton.title = "";
     return;
   }
@@ -517,6 +518,13 @@ async function startTranslationFromPopup() {
   clearError();
   let failureMessage = "";
   try {
+    // A tap on a disabled button would just vanish, so an early one waits here.
+    await popupLoaded;
+    // Loading may have shown that there is nothing to start: it failed (and says
+    // so), no model is set up, or the page is already translated.
+    if (effectiveActiveModel(lastSettings) === null || hasRestorableTranslation()) {
+      return;
+    }
     await saveQuickSettings();
     const response = await sendMessageWithTimeout({
       type: "startTranslateActiveTab",
@@ -626,13 +634,16 @@ articleDetectionToggle.addEventListener("change", () => {
   persistArticleDetection(articleDetectionToggle.checked);
 });
 
-loadSettings().catch((error) => {
-  // The controls stay disabled; say why, so the user knows to restart Safari.
-  settingsFailed = true;
-  updateControls();
-  console.warn(error?.message || "Unable to load settings");
-  showError(error?.message || "Unable to load settings");
-});
-loadArticleDetectionToggle();
-loadActiveTabTranslationState();
+const popupLoaded = Promise.all([
+  loadSettings().catch((error) => {
+    // The controls stay disabled; say why, so the user knows to restart Safari.
+    settingsFailed = true;
+    updateControls();
+    console.warn(error?.message || "Unable to load settings");
+    showError(error?.message || "Unable to load settings");
+  }),
+  loadArticleDetectionToggle(),
+  loadActiveTabTranslationState()
+]);
+updateControls();
 renderConcurrencyToggle();
